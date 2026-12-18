@@ -1,0 +1,127 @@
+{
+  "shape": {
+    "rows": 8807,
+    "cols": 12
+  },
+  "missing_before": {
+    "show_id": 0,
+    "type": 0,
+    "title": 0,
+    "director": 2634,
+    "cast": 825,
+    "country": 831,
+    "date_added": 10,
+    "release_year": 0,
+    "rating": 4,
+    "duration": 3,
+    "listed_in": 0,
+    "description": 0
+  },
+  "duplicates": {
+    "full_rows": 0,
+    "show_id": 0,
+    "title_type": 0
+  },
+  "whitespace_issues": {
+    "title": 1
+  },
+  "type_values": {
+    "Movie": 6131,
+    "TV Show": 2676
+  },
+  "rating_values": {
+    "TV-MA": 3207,
+    "TV-14": 2160,
+    "TV-PG": 863,
+    "R": 799,
+    "PG-13": 490,
+    "TV-Y7": 334,
+    "TV-Y": 307,
+    "PG": 287,
+    "TV-G": 220,
+    "NR": 80,
+    "G": 41,
+    "TV-Y7-FV": 6,
+    "nan": 4,
+    "NC-17": 3,
+    "UR": 3,
+    "74 min": 1,
+    "84 min": 1,
+    "66 min": 1
+  },
+  "invalid_years": {
+    "count": 0,
+    "sample": []
+  },
+  "bad_date_format": 0,
+  "duration_anomalies": {
+    "movies_missing_min": 0,
+    "tv_missing_season": 0,
+    "zero_min_movies": 0
+  },
+  "bad_ratings": {
+    "count": 3,
+    "values": {
+      "74 min": 1,
+      "84 min": 1,
+      "66 min": 1
+    }
+  },
+  "bad_show_id": 0,
+  "missing_after": {
+    "show_id": 0,
+    "type": 0,
+    "title": 0,
+    "director": 2634,
+    "cast": 825,
+    "country": 831,
+    "date_added": 10,
+    "release_year": 0,
+    "rating": 7,
+    "duration": 0,
+    "listed_in": 0,
+    "description": 0
+  },
+  "cleaning_summary": [
+    {
+      "id": "C1",
+      "action": "Strip whitespace",
+      "col": "All string columns",
+      "fixed": 1,
+      "before": "1 cells had leading/trailing spaces",
+      "after": "All string values trimmed"
+    },
+    {
+      "id": "C2a",
+      "action": "Standardise UR \u2192 NR",
+      "col": "rating",
+      "fixed": 3,
+      "before": "3 rows used 'UR' (Unrated)",
+      "after": "Reclassified to 'NR' (Not Rated)"
+    },
+    {
+      "id": "C2b",
+      "action": "Fix duration-in-rating",
+      "col": "rating / duration",
+      "fixed": 3,
+      "before": "3 rows had duration value mis-entered in rating column",
+      "after": "Duration moved to correct column, rating set to null"
+    },
+    {
+      "id": "C3",
+      "action": "Fill missing values",
+      "col": "director, cast, country, rating",
+      "fixed": 4294,
+      "before": "4294 null values across 4 columns",
+      "after": "Filled with 'Unknown' / 'Not Rated'"
+    },
+    {
+      "id": "C4",
+      "action": "Standardise date format",
+      "col": "date_added",
+      "fixed": 8797,
+      "before": "Free-text format: 'September 25, 2021'",
+      "after": "ISO format: '2021-09-25'"
+    }
+  ]
+}

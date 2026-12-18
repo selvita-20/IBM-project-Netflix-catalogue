@@ -1,0 +1,256 @@
+{
+  "summary": {
+    "total_titles": 8807,
+    "total_movies": 6131,
+    "total_tvshows": 2676,
+    "year_range": [
+      1925,
+      2021
+    ],
+    "countries": 123
+  },
+  "missing_summary": {
+    "director": {
+      "count": 2634,
+      "pct": 29.91
+    },
+    "cast": {
+      "count": 825,
+      "pct": 9.37
+    },
+    "country": {
+      "count": 831,
+      "pct": 9.44
+    },
+    "date_added": {
+      "count": 10,
+      "pct": 0.11
+    },
+    "rating": {
+      "count": 4,
+      "pct": 0.05
+    },
+    "duration": {
+      "count": 3,
+      "pct": 0.03
+    }
+  },
+  "type_split": {
+    "Movie": 6131,
+    "TV Show": 2676
+  },
+  "top_countries": {
+    "United States": 3690,
+    "India": 1046,
+    "United Kingdom": 806,
+    "Canada": 445,
+    "France": 393,
+    "Japan": 318,
+    "Spain": 232,
+    "South Korea": 231,
+    "Germany": 226,
+    "Mexico": 169
+  },
+  "yearly": {
+    "labels": [
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021
+    ],
+    "movies": [
+      1,
+      2,
+      1,
+      13,
+      3,
+      6,
+      19,
+      56,
+      253,
+      839,
+      1237,
+      1424,
+      1284,
+      993
+    ],
+    "tvshows": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      26,
+      176,
+      349,
+      412,
+      592,
+      595,
+      505
+    ]
+  },
+  "rating_counts": {
+    "TV-MA": 3207,
+    "TV-14": 2160,
+    "TV-PG": 863,
+    "R": 799,
+    "PG-13": 490,
+    "TV-Y7": 334,
+    "TV-Y": 307,
+    "PG": 287,
+    "TV-G": 220,
+    "NR": 80
+  },
+  "top_genres": {
+    "International Movies": 2752,
+    "Dramas": 2427,
+    "Comedies": 1674,
+    "International TV Shows": 1351,
+    "Documentaries": 869,
+    "Action & Adventure": 859,
+    "TV Dramas": 763,
+    "Independent Movies": 756,
+    "Children & Family Movies": 641,
+    "Romantic Movies": 616
+  },
+  "dur_dist": {
+    "<30 min": 130,
+    "30-60": 357,
+    "61-90": 1503,
+    "91-120": 2996,
+    "121-150": 897,
+    "151-180": 198,
+    ">180 min": 46
+  },
+  "dur_stats": {
+    "mean": 99.6,
+    "median": 98.0,
+    "std": 28.3,
+    "min": 3,
+    "max": 312
+  },
+  "seasons_dist": {
+    "1 Season": 1793,
+    "2 Seasons": 425,
+    "3 Seasons": 199,
+    "4 Seasons": 95,
+    "5 Seasons": 65,
+    "6 Seasons": 33,
+    "7 Seasons": 23,
+    "8 Seasons": 17,
+    "9 Seasons": 9,
+    "10 Seasons": 7
+  },
+  "release": {
+    "labels": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021
+    ],
+    "movies": [
+      33,
+      40,
+      44,
+      51,
+      55,
+      67,
+      82,
+      74,
+      113,
+      118,
+      154,
+      145,
+      173,
+      225,
+      264,
+      398,
+      658,
+      767,
+      767,
+      633,
+      517,
+      277
+    ],
+    "tvshows": [
+      4,
+      5,
+      7,
+      10,
+      9,
+      13,
+      14,
+      14,
+      23,
+      34,
+      40,
+      40,
+      64,
+      63,
+      88,
+      162,
+      244,
+      265,
+      380,
+      397,
+      436,
+      315
+    ]
+  },
+  "top_directors": {
+    "Rajiv Chilaka": 22,
+    "Jan Suter": 21,
+    "Ra\u00fal Campos": 19,
+    "Suhas Kadav": 16,
+    "Marcus Raboy": 16,
+    "Jay Karas": 15,
+    "Cathy Garcia-Molina": 13,
+    "Youssef Chahine": 12,
+    "Martin Scorsese": 12,
+    "Jay Chapman": 12
+  },
+  "month_counts": {
+    "January": 738,
+    "February": 563,
+    "March": 742,
+    "April": 764,
+    "May": 632,
+    "June": 728,
+    "July": 827,
+    "August": 755,
+    "September": 770,
+    "October": 760,
+    "November": 705,
+    "December": 813
+  }
+}

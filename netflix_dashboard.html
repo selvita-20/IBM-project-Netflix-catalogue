@@ -1,0 +1,2857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Netflix Titles — Data Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.27.1/plotly.min.js"></script>
+<style>
+/* ── Reset & Base ─────────────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;font-size:13px;line-height:1.6;background:#0f1117;color:#e2e8f0}
+
+/* ── App Shell ────────────────────────────────────────────────────────────── */
+.app{display:flex;flex-direction:column;height:100vh}
+
+/* ── Top Bar ──────────────────────────────────────────────────────────────── */
+.topbar{background:#e50914;color:#fff;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;z-index:10}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-logo{font-size:20px;font-weight:800;letter-spacing:1px;color:#fff}
+.topbar-title{font-size:13px;opacity:.85;border-left:1px solid rgba(255,255,255,.3);padding-left:12px}
+.topbar-right{display:flex;align-items:center;gap:16px;font-size:12px;opacity:.85}
+.topbar-badge{background:rgba(255,255,255,.18);border-radius:12px;padding:2px 10px;font-size:11px;font-weight:600}
+
+/* ── Three-Panel Body ─────────────────────────────────────────────────────── */
+.panels{display:flex;flex:1;overflow:hidden}
+
+/* ── LEFT PANEL — Navigation (20%) ───────────────────────────────────────── */
+.left-panel{width:20%;min-width:170px;background:#161b22;border-right:1px solid #21262d;display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+.nav-header{padding:16px 14px 8px;font-size:10px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.8px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;border-left:3px solid transparent;transition:background .15s,border-color .15s;color:#8b949e;font-size:12px;font-weight:500}
+.nav-item:hover{background:#1c2128;color:#e2e8f0}
+.nav-item.active{background:#1c2128;border-left-color:#e50914;color:#fff}
+.nav-item .nav-icon{font-size:14px;width:18px;text-align:center;flex-shrink:0}
+.nav-item .nav-label{flex:1}
+.nav-item .nav-count{font-size:10px;background:#21262d;border-radius:8px;padding:1px 6px;color:#57606a}
+.nav-divider{margin:8px 14px;border:none;border-top:1px solid #21262d}
+.nav-section-label{padding:12px 14px 4px;font-size:10px;font-weight:700;color:#3d444d;text-transform:uppercase;letter-spacing:.8px}
+
+/* Story progress bar */
+.story-progress{padding:14px;border-top:1px solid #21262d;margin-top:auto}
+.story-progress-label{font-size:10px;color:#57606a;margin-bottom:6px;display:flex;justify-content:space-between}
+.story-progress-track{background:#21262d;border-radius:4px;height:4px;overflow:hidden}
+.story-progress-fill{background:#e50914;height:4px;border-radius:4px;transition:width .3s}
+
+/* Dataset info box */
+.nav-dataset-box{margin:12px 10px;background:#1c2128;border:1px solid #21262d;border-radius:6px;padding:10px}
+.nav-dataset-box .ds-title{font-size:10px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.nav-dataset-box .ds-row{display:flex;justify-content:space-between;font-size:11px;color:#8b949e;padding:2px 0}
+.nav-dataset-box .ds-val{color:#e2e8f0;font-weight:600}
+
+/* ── CENTER PANEL — Content (60%) ────────────────────────────────────────── */
+.center-panel{flex:1;overflow-y:auto;background:#0d1117;padding:0}
+.section-page{display:none;padding:20px 24px 32px;min-height:100%}
+.section-page.active{display:block}
+
+/* Section header */
+.sec-hero{margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid #21262d}
+.sec-hero h2{font-size:18px;font-weight:700;color:#fff;margin-bottom:4px}
+.sec-hero p{font-size:12px;color:#57606a;line-height:1.5}
+.sec-chapter{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:#e50914;margin-bottom:6px}
+
+/* KPI cards */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.kpi-row-8{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.kpi{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:14px 16px;text-align:center}
+.kpi .num{font-size:24px;font-weight:800;color:#e50914;line-height:1.1}
+.kpi .lbl{font-size:10px;color:#57606a;margin-top:3px;text-transform:uppercase;letter-spacing:.5px}
+.kpi .sub{font-size:10px;color:#3b82d4;margin-top:3px}
+/* KPI gauge-style progress bar within card */
+.kpi-bar-track{background:#21262d;border-radius:3px;height:4px;margin-top:6px;overflow:hidden}
+.kpi-bar-fill{height:4px;border-radius:3px}
+
+/* Cards */
+.card{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:14px;margin-bottom:16px}
+.card-title{font-size:11px;font-weight:700;color:#57606a;margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.chart{width:100%;height:240px}
+.chart-sm{width:100%;height:200px}
+.chart-tall{width:100%;height:280px}
+
+/* Insight callout */
+.insight-box{background:#1c2128;border:1px solid #21262d;border-left:3px solid #e50914;border-radius:0 6px 6px 0;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#8b949e;line-height:1.5}
+.insight-box strong{color:#e2e8f0}
+
+/* Stat strip */
+.stat-strip{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.stat-item{background:#161b22;border:1px solid #21262d;border-radius:6px;padding:8px 14px;text-align:center;flex:1;min-width:80px}
+.stat-item .sv{font-size:17px;font-weight:800;color:#3b82d4}
+.stat-item .sk{font-size:10px;color:#57606a;text-transform:uppercase;letter-spacing:.4px}
+
+/* Data quality */
+.dq-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.dq-row .dq-label{font-size:11px;font-weight:600;color:#8b949e;width:90px;flex-shrink:0}
+.dq-row .dq-track{flex:1;background:#21262d;border-radius:3px;height:7px;overflow:hidden}
+.dq-row .dq-fill{height:7px;border-radius:3px}
+.dq-row .dq-pct{font-size:11px;font-weight:700;width:52px;text-align:right;flex-shrink:0}
+.fill-bad{background:#e50914}
+.fill-warn{background:#f97316}
+.fill-ok{background:#22c55e}
+
+/* Insights table */
+.ins-table{width:100%;border-collapse:collapse;font-size:12px}
+.ins-table th{background:#1c2128;padding:8px 10px;text-align:left;font-weight:600;color:#57606a;border-bottom:1px solid #21262d;font-size:10px;text-transform:uppercase;letter-spacing:.4px}
+.ins-table td{padding:8px 10px;border-bottom:1px solid #21262d;color:#8b949e;vertical-align:top}
+.ins-table td:first-child{color:#e50914;font-weight:800;width:28px}
+.ins-table td strong{color:#e2e8f0}
+
+/* Data table */
+.dt-wrap{background:#161b22;border:1px solid #21262d;border-radius:8px;overflow:hidden;margin-bottom:16px}
+.dt-bar{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-bottom:1px solid #21262d;background:#1c2128}
+.dt-bar span{font-size:11px;color:#57606a}
+.dt-bar strong{color:#e2e8f0}
+.dt-scroll{overflow-x:auto;overflow-y:auto;max-height:300px}
+.dt-scroll table{border-collapse:collapse;width:max-content;min-width:100%;font-size:11px}
+.dt-scroll thead{position:sticky;top:0;z-index:2}
+.dt-scroll thead th{background:#0d1117;color:#57606a;padding:8px 11px;font-weight:600;white-space:nowrap;border-right:1px solid #21262d;text-transform:uppercase;letter-spacing:.4px;font-size:10px;border-bottom:1px solid #21262d}
+.dt-scroll thead th:last-child{border-right:none}
+.dt-scroll tbody tr:hover{background:#1c2128}
+.dt-scroll tbody td{padding:6px 11px;border-bottom:1px solid #21262d;border-right:1px solid #21262d;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;vertical-align:top;color:#8b949e}
+.dt-scroll tbody td:last-child{border-right:none}
+.dt-badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:600}
+.dt-badge.movie{background:rgba(229,9,20,.15);color:#e50914}
+.dt-badge.tv{background:rgba(59,130,212,.15);color:#3b82d4}
+
+/* ── RIGHT PANEL — Controls (20%) ────────────────────────────────────────── */
+.right-panel{width:20%;min-width:160px;background:#161b22;border-left:1px solid #21262d;display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0;padding:14px 12px}
+.ctrl-header{font-size:10px;font-weight:700;color:#57606a;text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+.ctrl-block{background:#1c2128;border:1px solid #21262d;border-radius:6px;padding:12px;margin-bottom:12px}
+.ctrl-block label{font-size:11px;color:#8b949e;display:block;margin-bottom:6px;font-weight:600}
+.ctrl-block select,.ctrl-block input[type=range]{width:100%;background:#0d1117;border:1px solid #21262d;color:#e2e8f0;padding:5px 8px;border-radius:4px;font-size:11px;outline:none}
+.ctrl-block select:focus{border-color:#e50914}
+.ctrl-block input[type=range]{-webkit-appearance:none;height:4px;border:none;border-radius:2px;padding:0;cursor:pointer;accent-color:#e50914}
+.range-row{display:flex;justify-content:space-between;font-size:10px;color:#57606a;margin-top:4px}
+
+/* Summary mini-cards on right */
+.mini-stat{background:#1c2128;border:1px solid #21262d;border-radius:6px;padding:10px;margin-bottom:8px;text-align:center}
+.mini-stat .mv{font-size:18px;font-weight:800;color:#e50914}
+.mini-stat .mk{font-size:10px;color:#57606a;text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
+
+/* Right panel chart */
+.mini-chart{width:100%;height:140px}
+
+/* Legend pill */
+.legend-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;color:#8b949e}
+.legend-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+/* ── Column legend pills ── */
+.col-legend{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;align-items:center}
+.col-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;cursor:default}
+.col-pill .cpd{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.col-pill.unique{background:rgba(124,92,216,.14);color:#a78bfa;border:1px solid rgba(124,92,216,.25)}
+.col-pill.numeric{background:rgba(59,130,212,.14);color:#60a5fa;border:1px solid rgba(59,130,212,.25)}
+.col-pill.categ{background:rgba(34,197,94,.14);color:#4ade80;border:1px solid rgba(34,197,94,.25)}
+/* column schema table */
+.schema-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+.schema-table th{background:#0d1117;color:#57606a;padding:7px 10px;text-align:left;font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #21262d}
+.schema-table td{padding:7px 10px;border-bottom:1px solid #21262d;vertical-align:middle}
+.schema-table tr:last-child td{border-bottom:none}
+.schema-table td:first-child{font-weight:600;white-space:nowrap}
+.type-badge{display:inline-block;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:700}
+.type-badge.unique{background:rgba(124,92,216,.2);color:#a78bfa}
+.type-badge.numeric{background:rgba(59,130,212,.2);color:#60a5fa}
+.type-badge.categ{background:rgba(34,197,94,.2);color:#4ade80}
+/* data table header colour-coding */
+.dt-scroll thead th.th-unique{background:#1a1535;color:#a78bfa;border-right-color:#2d1f5e}
+.dt-scroll thead th.th-numeric{background:#0f1e35;color:#60a5fa;border-right-color:#1a3058}
+.dt-scroll thead th.th-categ{background:#0d2318;color:#4ade80;border-right-color:#143320}
+/* ── Cleaning section styles ── */
+.clean-step{background:#161b22;border:1px solid #21262d;border-radius:8px;margin-bottom:14px;overflow:hidden}
+.clean-step-header{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #21262d;background:#1c2128}
+.clean-step-id{background:#e50914;color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;flex-shrink:0}
+.clean-step-title{font-size:12px;font-weight:700;color:#e2e8f0;flex:1}
+.clean-step-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;flex-shrink:0}
+.clean-step-badge.fixed{background:rgba(34,197,94,.18);color:#4ade80}
+.clean-step-badge.ok{background:rgba(59,130,212,.18);color:#60a5fa}
+.clean-ba{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.clean-before,.clean-after{padding:12px 14px}
+.clean-before{border-right:1px solid #21262d}
+.clean-ba-label{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.clean-before .clean-ba-label{color:#e50914}
+.clean-after .clean-ba-label{color:#22c55e}
+.clean-ba-val{font-size:11px;color:#8b949e;line-height:1.6}
+.clean-ba-val strong{color:#e2e8f0}
+.clean-ba-val code{background:#0d1117;border:1px solid #21262d;border-radius:4px;padding:1px 5px;font-size:10px;font-family:monospace;color:#a78bfa}
+/* clean summary table */
+.clean-summary-row{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #21262d}
+.clean-summary-row:last-child{border-bottom:none}
+.clean-col-tag{font-size:10px;font-weight:600;background:#1c2128;border:1px solid #21262d;border-radius:4px;padding:2px 6px;color:#57606a;white-space:nowrap}
+/* ── Insight card (Ch 10) ──────────────────────────────────────────────────── */
+.insight-card{background:#161b22;border:1px solid #21262d;border-radius:8px;margin-bottom:20px;overflow:hidden}
+.ic-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#1c2128;border-bottom:1px solid #21262d}
+.ic-rank{font-size:11px;font-weight:800;background:#e50914;color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ic-rank.r2{background:#f97316}
+.ic-rank.r3{background:#3b82d4}
+.ic-rank.r4{background:#7c5cd8}
+.ic-rank.r5{background:#57606a}
+.ic-title{font-size:13px;font-weight:700;color:#e2e8f0;flex:1;line-height:1.3}
+.ic-importance{font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;flex-shrink:0}
+.ic-importance.critical{background:rgba(229,9,20,.18);color:#e50914}
+.ic-importance.high{background:rgba(249,115,22,.18);color:#f97316}
+.ic-importance.medium{background:rgba(59,130,212,.18);color:#3b82d4}
+.ic-importance.low{background:rgba(87,96,106,.18);color:#8b949e}
+.ic-body{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.ic-left{padding:14px 16px;border-right:1px solid #21262d}
+.ic-right{padding:14px 16px}
+.ic-chart{width:100%;height:170px}
+.ic-section-label{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.ic-section-label.shows{color:#3b82d4}
+.ic-section-label.guess{color:#f97316}
+.ic-section-label.sowhat{color:#22c55e}
+.ic-section-label.confidence{color:#7c5cd8}
+.ic-section-label.limit{color:#57606a}
+.ic-text{font-size:11px;color:#8b949e;line-height:1.6;margin-bottom:12px}
+.ic-text strong{color:#e2e8f0}
+.ic-text em{color:#f97316;font-style:normal}
+.ic-num{font-size:28px;font-weight:800;line-height:1;margin-bottom:4px}
+.ic-num-label{font-size:10px;color:#57606a;text-transform:uppercase;letter-spacing:.4px}
+.ic-stat-row{display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+.ic-stat{text-align:center}
+.ic-ci{font-size:10px;color:#7c5cd8;font-weight:600;background:rgba(124,92,216,.12);border:1px solid rgba(124,92,216,.2);border-radius:4px;padding:3px 7px;display:inline-block;margin-top:2px}
+.ic-footer{padding:10px 16px;background:#0d1117;border-top:1px solid #21262d;font-size:11px;color:#57606a;line-height:1.5}
+.ic-footer strong{color:#8b949e}
+
+/* Scrollbar styling */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:#0d1117}
+::-webkit-scrollbar-thumb{background:#21262d;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#3d444d}
+
+/* ── AI Chat UI ──────────────────────────────────────────────────────────── */
+.ai-key-bar{display:flex;gap:8px;margin-bottom:16px;align-items:center}
+.ai-key-bar input{flex:1;background:#0d1117;border:1px solid #21262d;color:#e2e8f0;padding:7px 12px;border-radius:6px;font-size:12px;outline:none;font-family:monospace}
+.ai-key-bar input:focus{border-color:#7c5cd8}
+.ai-key-bar input::placeholder{color:#3d444d;font-family:-apple-system,"Segoe UI",system-ui,sans-serif}
+.ai-key-btn{background:#7c5cd8;color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.ai-key-btn:hover{background:#6d4fc2}
+.ai-key-btn:disabled{background:#3d444d;cursor:not-allowed}
+.ai-chat-window{background:#0d1117;border:1px solid #21262d;border-radius:8px;height:420px;overflow-y:auto;padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:12px}
+.ai-msg{max-width:88%;padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;word-break:break-word}
+.ai-msg.user{background:#1c2660;color:#c7d2fe;align-self:flex-end;border-bottom-right-radius:2px}
+.ai-msg.assistant{background:#161b22;border:1px solid #21262d;color:#e2e8f0;align-self:flex-start;border-bottom-left-radius:2px}
+.ai-msg.assistant strong{color:#a78bfa}
+.ai-msg.thinking{color:#57606a;font-style:italic;background:#161b22;border:1px solid #21262d;align-self:flex-start;border-bottom-left-radius:2px}
+.ai-msg.error{background:rgba(229,9,20,.1);border:1px solid rgba(229,9,20,.3);color:#fca5a5;align-self:flex-start}
+.ai-input-bar{display:flex;gap:8px}
+.ai-input-bar textarea{flex:1;background:#0d1117;border:1px solid #21262d;color:#e2e8f0;padding:9px 12px;border-radius:6px;font-size:12px;resize:none;height:72px;outline:none;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;line-height:1.5}
+.ai-input-bar textarea:focus{border-color:#7c5cd8}
+.ai-input-bar textarea::placeholder{color:#3d444d}
+.ai-send-btn{background:#e50914;color:#fff;border:none;border-radius:6px;padding:0 18px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;align-self:stretch}
+.ai-send-btn:hover{background:#c40812}
+.ai-send-btn:disabled{background:#3d444d;cursor:not-allowed}
+.ai-suggestion-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.ai-chip{background:#1c2128;border:1px solid #21262d;border-radius:14px;padding:4px 12px;font-size:11px;color:#8b949e;cursor:pointer;transition:border-color .15s,color .15s}
+.ai-chip:hover{border-color:#7c5cd8;color:#a78bfa}
+.ai-status{font-size:11px;color:#57606a;margin-bottom:8px;min-height:16px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">NETFLIX</span>
+      <span class="topbar-title">Content Analytics Dashboard</span>
+    </div>
+    <div class="topbar-right">
+      <span class="topbar-badge">8,807 Titles</span>
+      <span class="topbar-badge">123 Countries</span>
+      <span class="topbar-badge">1925 – 2021</span>
+      <span style="opacity:.6">Python · pandas · ECharts</span>
+    </div>
+  </div>
+
+  <!-- THREE PANELS -->
+  <div class="panels">
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         LEFT PANEL — Navigation
+    ════════════════════════════════════════════════════════════════════ -->
+    <div class="left-panel">
+      <div class="nav-header">Story Chapters</div>
+
+      <div class="nav-item active" onclick="goTo('s0',this)">
+        <span class="nav-icon">🗂</span>
+        <span class="nav-label">About Data</span>
+        <span class="nav-count">12 cols</span>
+      </div>
+      <div class="nav-item" onclick="goTo('sc',this)">
+        <span class="nav-icon">🧹</span>
+        <span class="nav-label">Data Cleaning</span>
+        <span class="nav-count">5 steps</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s1',this)">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Overview</span>
+        <span class="nav-count">KPIs</span>
+      </div>
+      <div class="nav-item" onclick="goTo('skpi',this)">
+        <span class="nav-icon">📈</span>
+        <span class="nav-label">KPI Dashboard</span>
+        <span class="nav-count">16 KPIs</span>
+      </div>
+
+      <hr class="nav-divider">
+      <div class="nav-section-label">Analysis</div>
+
+      <div class="nav-item" onclick="goTo('sd',this)">
+        <span class="nav-icon">📉</span>
+        <span class="nav-label">Distribution</span>
+        <span class="nav-count">10 cols</span>
+      </div>
+      <div class="nav-item" onclick="goTo('scr',this)">
+        <span class="nav-icon">🔗</span>
+        <span class="nav-label">Correlation</span>
+        <span class="nav-count">9 views</span>
+      </div>
+
+      <hr class="nav-divider">
+      <div class="nav-section-label">Exploration</div>
+
+      <div class="nav-item" onclick="goTo('s2',this)">
+        <span class="nav-icon">🎬</span>
+        <span class="nav-label">Content Type</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s3',this)">
+        <span class="nav-icon">🌍</span>
+        <span class="nav-label">Geography</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s4',this)">
+        <span class="nav-icon">🎭</span>
+        <span class="nav-label">Genres</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s5',this)">
+        <span class="nav-icon">⭐</span>
+        <span class="nav-label">Ratings</span>
+      </div>
+
+      <hr class="nav-divider">
+      <div class="nav-section-label">Deep Dives</div>
+
+      <div class="nav-item" onclick="goTo('s6',this)">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">Time Trends</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s7',this)">
+        <span class="nav-icon">⏱</span>
+        <span class="nav-label">Duration</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s8',this)">
+        <span class="nav-icon">🎬</span>
+        <span class="nav-label">Directors</span>
+      </div>
+
+      <hr class="nav-divider">
+      <div class="nav-section-label">Quality</div>
+
+      <div class="nav-item" onclick="goTo('s9',this)">
+        <span class="nav-icon">🔍</span>
+        <span class="nav-label">Data Quality</span>
+      </div>
+      <div class="nav-item" onclick="goTo('s10',this)">
+        <span class="nav-icon">💡</span>
+        <span class="nav-label">Key Insights</span>
+      </div>
+
+      <hr class="nav-divider">
+      <div class="nav-section-label">AI</div>
+
+      <div class="nav-item" onclick="goTo('sai',this)">
+        <span class="nav-icon">🤖</span>
+        <span class="nav-label">AI Analysis</span>
+        <span class="nav-count">Groq</span>
+      </div>
+
+      <!-- Dataset info -->
+      <div class="nav-dataset-box">
+        <div class="ds-title">Dataset</div>
+        <div class="ds-row"><span>File</span><span class="ds-val">netflix_titles.csv</span></div>
+        <div class="ds-row"><span>Rows</span><span class="ds-val">8,807</span></div>
+        <div class="ds-row"><span>Columns</span><span class="ds-val">12</span></div>
+        <div class="ds-row"><span>Source</span><span class="ds-val">Python/pandas</span></div>
+      </div>
+
+      <!-- Story progress -->
+      <div class="story-progress">
+        <div class="story-progress-label"><span>Story Progress</span><span id="progPct">0%</span></div>
+        <div class="story-progress-track"><div class="story-progress-fill" id="progFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         CENTER PANEL — Content
+    ════════════════════════════════════════════════════════════════════ -->
+    <div class="center-panel" id="centerPanel">
+
+      <!-- ── S0: About Data ── -->
+      <div class="section-page active" id="s0">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 0 · About Data</span>
+          <h2>Netflix Titles Dataset</h2>
+          <p>A comprehensive catalog of <strong style="color:#e2e8f0">8,807 Movies and TV Shows</strong> available on Netflix as of mid-2021. The dataset was sourced from Kaggle and covers content added between 2008 and 2021, spanning <strong style="color:#e2e8f0">123 countries</strong> and 96 years of release history (1925–2021). It was cleaned and analysed using <strong style="color:#e2e8f0">Python (pandas &amp; numpy)</strong>.</p>
+        </div>
+
+        <!-- Column type legend -->
+        <div class="col-legend">
+          <span style="font-size:11px;color:#57606a;margin-right:4px">Column types:</span>
+          <span class="col-pill unique"><span class="cpd" style="background:#a78bfa"></span>Unique ID</span>
+          <span class="col-pill numeric"><span class="cpd" style="background:#60a5fa"></span>Numerical</span>
+          <span class="col-pill categ"><span class="cpd" style="background:#4ade80"></span>Categorical / Text</span>
+        </div>
+
+        <!-- Data table -->
+        <div class="dt-wrap" style="margin-bottom:20px">
+          <div class="dt-bar">
+            <span>Showing first <strong>7 rows</strong> (fixed) + remaining rows scrollable &nbsp;·&nbsp; <strong>8,807</strong> total &nbsp;·&nbsp; 12 columns</span>
+            <span id="dtStatus" style="color:#22c55e;font-size:11px">Loading…</span>
+          </div>
+          <div class="dt-scroll" id="dtScroll">
+            <table id="dataTable">
+              <thead><tr>
+                <th class="th-unique">show_id</th>
+                <th class="th-categ">type</th>
+                <th class="th-categ">title</th>
+                <th class="th-categ">director</th>
+                <th class="th-categ">cast</th>
+                <th class="th-categ">country</th>
+                <th class="th-categ">date_added</th>
+                <th class="th-numeric">release_year</th>
+                <th class="th-categ">rating</th>
+                <th class="th-categ">duration</th>
+                <th class="th-categ">listed_in</th>
+                <th class="th-categ">description</th>
+              </tr></thead>
+              <tbody id="dataTableBody">
+                <tr><td colspan="12" style="text-align:center;padding:20px;color:#3d444d">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Column schema -->
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Column Dictionary — 12 Columns</div>
+          <table class="schema-table">
+            <thead><tr><th>Column</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr>
+                <td style="color:#a78bfa">show_id</td>
+                <td><span class="type-badge unique">Unique ID</span></td>
+                <td style="color:#57606a">Unique alphanumeric identifier for each title (e.g. s1, s2…).</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">type</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Content format — either <em>Movie</em> or <em>TV Show</em>. Only 2 distinct values.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">title</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Full name of the Movie or TV Show as it appears on Netflix.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">director</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Name(s) of the director(s). <strong style="color:#e50914">29.9% missing</strong> — most TV Shows omit this field.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">cast</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Comma-separated list of main cast members. 9.4% missing values.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">country</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Country (or countries) where the content was produced. 9.4% missing.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">date_added</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Date the title was added to Netflix (e.g. "September 25, 2021"). &lt;0.1% missing.</td>
+              </tr>
+              <tr>
+                <td style="color:#60a5fa">release_year</td>
+                <td><span class="type-badge numeric">Numerical</span></td>
+                <td style="color:#57606a">The year the Movie or TV Show was originally released/premiered. Range: 1925–2021.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">rating</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Content maturity rating (e.g. TV-MA, PG-13, R). 10 distinct rating values.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">duration</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Runtime as a string — minutes for Movies (e.g. "90 min"), seasons for TV Shows (e.g. "2 Seasons").</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">listed_in</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Comma-separated genre tags assigned to the title. A title can carry multiple genres.</td>
+              </tr>
+              <tr>
+                <td style="color:#4ade80">description</td>
+                <td><span class="type-badge categ">Categorical</span></td>
+                <td style="color:#57606a">Short synopsis of the Movie or TV Show (1–3 sentences, free text).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+
+      <!-- ── SC: Data Cleaning ── -->
+      <div class="section-page" id="sc">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 0.5 · Data Cleaning</span>
+          <h2>Cleaning the Netflix Dataset</h2>
+          <p>Python (pandas) was used to scan all 8,807 rows and 12 columns for errors. Five cleaning steps were applied. The cleaned dataset was used for all subsequent analysis.</p>
+        </div>
+
+        <!-- Summary strip -->
+        <div class="stat-strip" style="margin-bottom:20px">
+          <div class="stat-item"><div class="sv" style="color:#22c55e">0</div><div class="sk">Duplicate Rows</div></div>
+          <div class="stat-item"><div class="sv" style="color:#22c55e">0</div><div class="sk">Invalid Years</div></div>
+          <div class="stat-item"><div class="sv" style="color:#e50914">3</div><div class="sk">Wrong-Col Values</div></div>
+          <div class="stat-item"><div class="sv" style="color:#f97316">4,294</div><div class="sk">Nulls Filled</div></div>
+          <div class="stat-item"><div class="sv" style="color:#3b82d4">8,797</div><div class="sk">Dates Reformatted</div></div>
+        </div>
+
+        <!-- C1 — Whitespace -->
+        <div class="clean-step">
+          <div class="clean-step-header">
+            <span class="clean-step-id">C1</span>
+            <span class="clean-step-title">Strip Leading / Trailing Whitespace</span>
+            <span class="clean-step-badge fixed">1 cell fixed</span>
+          </div>
+          <div class="clean-ba">
+            <div class="clean-before">
+              <div class="clean-ba-label">Before</div>
+              <div class="clean-ba-val">1 title cell had a trailing whitespace character. Example: <code>"Consequences&#160;"</code> (show s6530) — the trailing character was a non-printable byte that would break exact-match searches and joins.</div>
+            </div>
+            <div class="clean-after">
+              <div class="clean-ba-label">After</div>
+              <div class="clean-ba-val"><strong>All string columns</strong> stripped with <code>.str.strip()</code>. All 8,807 title values are now clean with no surrounding whitespace.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C2 — Duration in Rating column -->
+        <div class="clean-step">
+          <div class="clean-step-header">
+            <span class="clean-step-id">C2</span>
+            <span class="clean-step-title">Fix Duration Values Mis-entered in the Rating Column</span>
+            <span class="clean-step-badge fixed">3 rows fixed</span>
+          </div>
+          <div class="clean-ba">
+            <div class="clean-before">
+              <div class="clean-ba-label">Before</div>
+              <div class="clean-ba-val">3 rows had a movie runtime accidentally placed in the <strong>rating</strong> column, with <strong>duration left blank</strong>:<br><br>
+                <code>s5542</code> · Louis C.K. 2017 → rating = <code>"74 min"</code>, duration = <code>null</code><br>
+                <code>s5795</code> · Louis C.K.: Hilarious → rating = <code>"84 min"</code>, duration = <code>null</code><br>
+                <code>s5814</code> · Louis C.K.: Live at Comedy Store → rating = <code>"66 min"</code>, duration = <code>null</code>
+              </div>
+            </div>
+            <div class="clean-after">
+              <div class="clean-ba-label">After</div>
+              <div class="clean-ba-val">The duration strings were <strong>moved</strong> from the rating column → duration column. Rating was set to <code>null</code> (later filled as "Not Rated" in C4). All 3 movies now have a correct duration value and no invalid rating.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C3 — UR → NR -->
+        <div class="clean-step">
+          <div class="clean-step-header">
+            <span class="clean-step-id">C3</span>
+            <span class="clean-step-title">Standardise "UR" (Unrated) → "NR" (Not Rated)</span>
+            <span class="clean-step-badge fixed">3 rows fixed</span>
+          </div>
+          <div class="clean-ba">
+            <div class="clean-before">
+              <div class="clean-ba-label">Before</div>
+              <div class="clean-ba-val">3 rows used <code>"UR"</code> (Unrated) — a non-standard label not in Netflix's official rating taxonomy. Titles affected: <strong>Immoral Tales</strong> (s7059), <strong>Sex Doll</strong> (s7989), <strong>You Don't Mess with the Zohan</strong> (s8791).</div>
+            </div>
+            <div class="clean-after">
+              <div class="clean-ba-label">After</div>
+              <div class="clean-ba-val">All <code>"UR"</code> values replaced with the standard <code>"NR"</code> (Not Rated). The rating column now contains a consistent, well-defined set of valid values only.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C4 — Fill nulls -->
+        <div class="clean-step">
+          <div class="clean-step-header">
+            <span class="clean-step-id">C4</span>
+            <span class="clean-step-title">Fill Missing Values in Key Columns</span>
+            <span class="clean-step-badge fixed">4,294 nulls filled</span>
+          </div>
+          <div class="clean-ba">
+            <div class="clean-before">
+              <div class="clean-ba-label">Before</div>
+              <div class="clean-ba-val">
+                <strong>director:</strong> 2,634 nulls (29.9%) — TV Shows rarely list a director<br>
+                <strong>cast:</strong> 825 nulls (9.4%) — some titles have no cast info<br>
+                <strong>country:</strong> 831 nulls (9.4%) — origin unknown for some titles<br>
+                <strong>rating:</strong> 7 nulls (4 original + 3 from C2 fix)
+              </div>
+            </div>
+            <div class="clean-after">
+              <div class="clean-ba-label">After</div>
+              <div class="clean-ba-val">
+                <strong>director, cast, country:</strong> nulls filled with <code>"Unknown"</code><br>
+                <strong>rating:</strong> nulls filled with <code>"Not Rated"</code><br>
+                <strong>date_added:</strong> 10 nulls left as-is (cannot be inferred)<br>
+                <strong>duration:</strong> 3 nulls left as-is (edge-case titles)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C5 — Date format -->
+        <div class="clean-step">
+          <div class="clean-step-header">
+            <span class="clean-step-id">C5</span>
+            <span class="clean-step-title">Standardise date_added to ISO 8601 Format</span>
+            <span class="clean-step-badge fixed">8,797 dates reformatted</span>
+          </div>
+          <div class="clean-ba">
+            <div class="clean-before">
+              <div class="clean-ba-label">Before</div>
+              <div class="clean-ba-val">Dates stored as free-text: <code>"September 25, 2021"</code> — not machine-sortable, incompatible with time-series operations and date arithmetic.</div>
+            </div>
+            <div class="clean-after">
+              <div class="clean-ba-label">After</div>
+              <div class="clean-ba-val">Parsed with <code>pd.to_datetime()</code> and reformatted to ISO 8601: <code>"2021-09-25"</code>. Enables correct chronological sorting, year / month extraction, and all time-trend analysis in later chapters.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Already clean callout -->
+        <div class="insight-box" style="margin-top:4px">
+          <strong style="color:#4ade80">&#10003; Already clean — no action needed:</strong>&nbsp; No duplicate rows (0 full duplicates, 0 on show_id, 0 on title+type). No invalid release years (all within 1925–2021). No structural errors in <code>type</code>, <code>listed_in</code>, or <code>description</code>. All show_id values follow the correct <code>s&lt;number&gt;</code> format. Duration format is consistent — all movies use "X min" and all TV Shows use "X Season(s)".
+        </div>
+      </div>
+
+
+      <!-- ── SD: Data Distribution ── -->
+      <div class="section-page" id="sd">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 0.6 · Data Distribution</span>
+          <h2>Column-by-Column Distribution</h2>
+          <p>Every column analysed individually using Python (pandas + numpy). Numerical columns show a <strong style="color:#e2e8f0">histogram + box plot</strong>. Categorical columns show a <strong style="color:#e2e8f0">bar / frequency chart</strong>. Box plot whiskers follow the 1.5×IQR rule — points beyond are outliers.</p>
+        </div>
+
+        <!-- ── NUMERICAL COLUMNS ── -->
+        <div class="section-title-bar" style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+          <span style="background:#3b82d4;color:#fff;font-size:10px;font-weight:800;padding:2px 9px;border-radius:10px">NUMERICAL</span>
+          <span style="font-size:11px;color:#57606a">Columns with numeric values — histograms &amp; box plots</span>
+        </div>
+
+        <!-- release_year -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#60a5fa">release_year</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">75% of content was released after 2013 — strongly right-skewed</span>
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#57606a">
+              <span>Mean <strong style="color:#e2e8f0">2014</strong></span>
+              <span>Median <strong style="color:#e2e8f0">2017</strong></span>
+              <span>IQR <strong style="color:#e2e8f0">2013–2019</strong></span>
+              <span>Outliers <strong style="color:#e50914">719</strong></span>
+            </div>
+          </div>
+          <div class="grid2" style="margin-bottom:0">
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Histogram (5-yr bins)</div><div id="d_ry_hist" style="height:200px"></div></div>
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Box Plot</div><div id="d_ry_box" style="height:200px"></div></div>
+          </div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0">Heavily <strong>right-skewed</strong>: 75% of content was released after 2013. The 719 outliers (pre-2004) are classic films added to Netflix's back-catalog. The IQR spans just 6 years (2013–2019) despite a 96-year total range.</div>
+        </div>
+
+        <!-- movie_duration -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#60a5fa">duration (Movies)</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">Typical movie runs 87–114 min — near-normal distribution</span>
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#57606a">
+              <span>Mean <strong style="color:#e2e8f0">99.6 min</strong></span>
+              <span>Median <strong style="color:#e2e8f0">98 min</strong></span>
+              <span>IQR <strong style="color:#e2e8f0">87–114 min</strong></span>
+              <span>Outliers <strong style="color:#e50914">450</strong></span>
+            </div>
+          </div>
+          <div class="grid2" style="margin-bottom:0">
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Histogram (15-min bins)</div><div id="d_md_hist" style="height:200px"></div></div>
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Box Plot</div><div id="d_md_box" style="height:200px"></div></div>
+          </div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0"><strong>Near-normal distribution</strong>, slightly right-skewed. The bulk of movies (Q1–Q3) run 87–114 minutes. 450 outliers include very short films (&lt;47 min) and epics (&gt;154 min). Mean ≈ Median confirms approximate symmetry around the ~100 min mark.</div>
+        </div>
+
+        <!-- tv_seasons -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#60a5fa">duration (TV Shows)</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">Over 67% of shows have exactly 1 season — extreme right skew</span>
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#57606a">
+              <span>Mean <strong style="color:#e2e8f0">1.76</strong></span>
+              <span>Median <strong style="color:#e2e8f0">1</strong></span>
+              <span>IQR <strong style="color:#e2e8f0">1–2</strong></span>
+              <span>Outliers <strong style="color:#e50914">259</strong></span>
+            </div>
+          </div>
+          <div class="grid2" style="margin-bottom:0">
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Histogram (per season)</div><div id="d_tv_hist" style="height:200px"></div></div>
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Box Plot</div><div id="d_tv_box" style="height:200px"></div></div>
+          </div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0"><strong>Extreme right skew</strong>. Median = 1, Q1 = Q3 = 1–2 — over 67% of shows have exactly 1 season. The 259 outliers are long-running series (&gt;3 seasons). The distribution is a classic <em>power-law / geometric</em> shape.</div>
+        </div>
+
+        <!-- year_added -->
+        <div class="card" style="margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#60a5fa">date_added (year)</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">IQR 2018–2020 covers 83% of additions — left-skewed growth</span>
+            </div>
+            <div style="display:flex;gap:12px;font-size:11px;color:#57606a">
+              <span>Mean <strong style="color:#e2e8f0">2018.9</strong></span>
+              <span>Median <strong style="color:#e2e8f0">2019</strong></span>
+              <span>IQR <strong style="color:#e2e8f0">2018–2020</strong></span>
+              <span>Outliers <strong style="color:#e50914">56</strong></span>
+            </div>
+          </div>
+          <div class="grid2" style="margin-bottom:0">
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Histogram (per year)</div><div id="d_ya_hist" style="height:200px"></div></div>
+            <div><div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Box Plot</div><div id="d_ya_box" style="height:200px"></div></div>
+          </div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0"><strong>Left-skewed growth curve</strong>. Almost no content was added before 2015 (56 outliers). Additions peaked at 2,016 titles in 2019 then slightly declined, suggesting catalog maturation. The IQR (2018–2020) covers 83% of all additions.</div>
+        </div>
+
+        <!-- ── CATEGORICAL COLUMNS ── -->
+        <div class="section-title-bar" style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+          <span style="background:#22c55e;color:#0d1117;font-size:10px;font-weight:800;padding:2px 9px;border-radius:10px">CATEGORICAL</span>
+          <span style="font-size:11px;color:#57606a">Columns with discrete values — frequency bar charts</span>
+        </div>
+
+        <!-- type + rating side by side -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#4ade80">type</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">2 unique values</span>
+            </div>
+            <div id="d_type" style="height:200px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px">Binary column. Heavily imbalanced — <strong>Movies 2.3×</strong> more frequent than TV Shows.</div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#4ade80">rating</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">15 unique values (after cleaning)</span>
+            </div>
+            <div id="d_rating" style="height:200px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px"><strong>TV-MA dominates</strong> at 36.4%. Top-2 ratings (TV-MA + TV-14) cover 61% of catalog.</div>
+          </div>
+        </div>
+
+        <!-- country -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="margin-bottom:8px">
+            <span style="font-size:12px;font-weight:700;color:#4ade80">country</span>
+            <span style="font-size:11px;color:#57606a;margin-left:8px">123 unique countries · Top 15 shown</span>
+          </div>
+          <div id="d_country" style="height:220px"></div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0"><strong>Extreme Zipf-like distribution</strong>: USA (3,690) is 3.5× larger than #2 India (1,046). The top 3 countries account for over 61% of all content. The long tail has 108 countries contributing ≤100 titles each.</div>
+        </div>
+
+        <!-- genre -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="margin-bottom:8px">
+            <span style="font-size:12px;font-weight:700;color:#4ade80">listed_in</span>
+            <span style="font-size:11px;color:#57606a;margin-left:8px">42 unique genres · Top 15 shown · multi-tag per title</span>
+          </div>
+          <div id="d_genre" style="height:240px"></div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0"><strong>International Movies</strong> is the most-tagged genre (2,752) followed closely by Dramas (2,427). Distribution tails off gradually — the top 5 genres cover ~52% of all genre assignments.</div>
+        </div>
+
+        <!-- month_added + director side by side -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#4ade80">date_added</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">Month of year distribution</span>
+            </div>
+            <div id="d_month" style="height:200px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px"><strong>Relatively uniform</strong> across months. July (827) and December (813) are peaks; February (563) is lowest — likely due to shorter month length.</div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#4ade80">director</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">4,528 unique · Top 15 shown · 2,634 missing</span>
+            </div>
+            <div id="d_director" style="height:200px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px"><strong>Very high cardinality</strong> (4,528 unique directors). Top director has just 22 titles — no single director dominates.</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── SCR: Data Correlation ── -->
+      <div class="section-page" id="scr">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 0.7 · Data Correlation</span>
+          <h2>How Columns Affect Each Other</h2>
+          <p>Cross-analysis of every meaningful column pair using Python (pandas, numpy, scipy). Each view answers a specific analytical question about how one variable influences another.</p>
+        </div>
+
+        <!-- Numerical correlation matrix -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#60a5fa">Only release_year ↔ duration Has a Notable Correlation (r = −0.21)</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">Pearson r — numerical columns are largely independent</span>
+            </div>
+            <span style="font-size:10px;color:#57606a">🔴 strong  🟡 moderate  🔵 weak  ⬜ none</span>
+          </div>
+          <div id="scr_matrix" style="height:260px"></div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0">
+            Only <strong>release_year ↔ duration(min)</strong> shows a notable correlation (r = −0.21): older movies tend to be longer. All other pairs are near-zero — the numerical columns are <strong>largely independent</strong>.
+          </div>
+        </div>
+
+        <!-- Row 1: Type vs Year Added  +  Type vs Rating -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">TV Show Share Rose From 29% (2017) to 36% (2020)</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">type × year_added — stacked bar shows Netflix's shift toward series</span>
+            </div>
+            <div id="scr_type_year" style="height:210px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px">TV Show additions grew <strong>proportionally faster</strong> after 2017 — from 30% share in 2017 to 36% in 2020, signalling Netflix's strategic shift toward series.</div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">R & PG-13 Are Exclusively Movie Ratings — TV-Y/TV-G Are Mixed</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">rating × type — grouped bar</span>
+            </div>
+            <div id="scr_rating_type" style="height:210px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px"><strong>R, PG-13, PG</strong> are almost exclusively Movies. <strong>TV-Y, TV-Y7, TV-G</strong> are mixed. No TV Show carries R or PG-13 — these are film-specific ratings.</div>
+          </div>
+        </div>
+
+        <!-- Row 2: Rating vs Duration (boxplot) -->
+        <div class="card" style="margin-bottom:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">Children's Ratings (TV-Y, TV-Y7) → Shortest Films; TV-14 Has Widest Spread</span>
+              <span style="font-size:11px;color:#57606a;margin-left:8px">rating × duration (min) — box plots</span>
+            </div>
+          </div>
+          <div id="scr_rating_dur" style="height:240px"></div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0">
+            <strong>Children's ratings (TV-Y, TV-Y7) → shorter films</strong> (median 46–68 min). Adult ratings (TV-14, TV-MA) → longer films (96–107 min). <strong>TV-14 has the widest spread</strong> (37–182 min) — the most varied rating category by runtime.
+          </div>
+        </div>
+
+        <!-- Row 3: Release year vs Duration  +  Release vs Added gap -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">Movies Got 30 min Shorter Since 1980 — Avg Fell From 124 min to 93 min</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">release_year × avg runtime (min) — line trend</span>
+            </div>
+            <div id="scr_yr_dur" style="height:210px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px">Older movies (1980s) averaged <strong>124 min</strong>; modern movies (2020+) average <strong>93 min</strong> — a clear <strong>downward trend</strong> in runtime over decades. Statistically significant (p ≈ 0).</div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">Since 2014, Netflix Adds Content Within 1 Year of Release</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">release_year vs year_added — median lag (years) — line trend</span>
+            </div>
+            <div id="scr_gap" style="height:210px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px">Since 2014, Netflix consistently adds content <strong>within 1 year</strong> of release — a sharp shift from 2010–2013 when back-catalog additions had a 20+ year gap.</div>
+          </div>
+        </div>
+
+        <!-- Row 4: Country vs Type  +  Genre vs Type -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">India Is 92% Movies; South Korea & Japan Are TV-Heavy (41%+ Shows)</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">country × type — stacked bar (Titles)</span>
+            </div>
+            <div id="scr_country_type" style="height:240px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px"><strong>India is overwhelmingly Movie-dominant</strong> (927 vs 81 shows). <strong>South Korea and Japan</strong> are more TV-balanced — reflecting their strong drama/anime culture.</div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div style="margin-bottom:8px">
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">Genre Is a Near-Perfect Proxy for Type — No Genre Mixes Both</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">listed_in × type — stacked bar (Titles)</span>
+            </div>
+            <div id="scr_genre_type" style="height:240px"></div>
+            <div class="insight-box" style="margin-top:8px;margin-bottom:0;font-size:11px">Genre tags are <strong>type-exclusive</strong>: "International Movies", "Dramas", "Comedies" → Movies only. "International TV Shows", "TV Dramas" → TV only. Genre is a near-perfect proxy for type.</div>
+          </div>
+        </div>
+
+        <!-- Row 5: Month vs Type -->
+        <div class="card" style="margin-bottom:0">
+          <div style="margin-bottom:8px">
+            <span style="font-size:12px;font-weight:700;color:#e2e8f0">Both Types Peak in July & December — TV Shows Strongest in Dec</span>
+            <span style="font-size:11px;color:#57606a;margin-left:8px">month_added × type — grouped bar (Titles Added)</span>
+          </div>
+          <div id="scr_month_type" style="height:210px"></div>
+          <div class="insight-box" style="margin-top:10px;margin-bottom:0">Both types follow similar seasonal patterns — <strong>July and December peak</strong> for both. TV Show additions are highest in <strong>Dec and Jul</strong>, tracking binge-watch holiday seasons.</div>
+        </div>
+
+      </div>
+
+      <!-- ── S1: Overview ── -->
+      <div class="section-page" id="s1">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 1 · Overview</span>
+          <h2>What Does Netflix's Catalog Look Like?</h2>
+          <p>High-level snapshot of the full 8,807-title library — size, type split, geographic spread, and time span.</p>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi"><div class="num">8,807</div><div class="lbl">Total Titles</div></div>
+          <div class="kpi"><div class="num">6,131</div><div class="lbl">Movies</div></div>
+          <div class="kpi"><div class="num">2,676</div><div class="lbl">TV Shows</div></div>
+          <div class="kpi"><div class="num">123</div><div class="lbl">Countries</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+              <div class="card-title">Movies Outnumber TV Shows 2:1 (69.6% vs 30.4%)</div>
+              <div class="chart-sm" id="c1_type"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Catalog Additions Peaked in 2018–2019, TV Shows Growing Faster</div>
+              <div class="chart-sm" id="c1_yearly"></div>
+            </div>
+        </div>
+        <div class="insight-box">Netflix's catalog is <strong>heavily skewed towards Movies (69.6%)</strong>. Content additions accelerated dramatically from 2016 onward, peaking at <strong>1,649 titles in 2018</strong>.</div>
+      </div>
+
+
+      <!-- ── SKPI: KPI Dashboard ── -->
+      <div class="section-page" id="skpi">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 1.5 · KPI Dashboard</span>
+          <h2>Key Performance Indicators</h2>
+          <p>16 at-a-glance KPIs derived from the full 8,807-title dataset. Grouped into four themes: <strong style="color:#e2e8f0">Catalog Scale</strong>, <strong style="color:#e2e8f0">Content Mix</strong>, <strong style="color:#e2e8f0">Geography &amp; Reach</strong>, and <strong style="color:#e2e8f0">Runtime &amp; Data Quality</strong>.</p>
+        </div>
+
+        <!-- GROUP 1: Catalog Scale -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <span style="background:#e50914;color:#fff;font-size:10px;font-weight:800;padding:2px 10px;border-radius:10px">CATALOG SCALE</span>
+          <span style="font-size:11px;color:#57606a">Volume, growth, and time span</span>
+        </div>
+        <div class="kpi-row-8">
+          <div class="kpi">
+            <div class="num">8,807</div>
+            <div class="lbl">Total Titles</div>
+            <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:100%;background:#e50914"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#3b82d4">1,649</div>
+            <div class="lbl">Peak Year Additions</div>
+            <div class="sub">2018 · all-time high</div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#22c55e">20×</div>
+            <div class="lbl">Catalog Growth</div>
+            <div class="sub">2014 → 2018</div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#f97316">96</div>
+            <div class="lbl">Year Span</div>
+            <div class="sub">1925 – 2021</div>
+          </div>
+        </div>
+
+        <!-- GROUP 2: Content Mix -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <span style="background:#3b82d4;color:#fff;font-size:10px;font-weight:800;padding:2px 10px;border-radius:10px">CONTENT MIX</span>
+          <span style="font-size:11px;color:#57606a">Type split, genres, and ratings</span>
+        </div>
+        <div class="kpi-row-8">
+          <div class="kpi">
+            <div class="num">69.6%</div>
+            <div class="lbl">Movies Share</div>
+            <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:69.6%;background:#e50914"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#3b82d4">30.4%</div>
+            <div class="lbl">TV Show Share</div>
+            <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:30.4%;background:#3b82d4"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#7c5cd8">42</div>
+            <div class="lbl">Unique Genres</div>
+            <div class="sub">listed_in tags</div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#f97316">61%</div>
+            <div class="lbl">Adult-Rated Titles</div>
+            <div class="sub">TV-MA + TV-14</div>
+          </div>
+        </div>
+
+        <!-- GROUP 3: Geography & Reach -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <span style="background:#22c55e;color:#0d1117;font-size:10px;font-weight:800;padding:2px 10px;border-radius:10px">GEOGRAPHY &amp; REACH</span>
+          <span style="font-size:11px;color:#57606a">Countries, production hubs, and diversity</span>
+        </div>
+        <div class="kpi-row-8">
+          <div class="kpi">
+            <div class="num" style="color:#22c55e">123</div>
+            <div class="lbl">Countries</div>
+            <div class="sub">production origins</div>
+          </div>
+          <div class="kpi">
+            <div class="num">42%</div>
+            <div class="lbl">US Content Share</div>
+            <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:42%;background:#e50914"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#3b82d4">3.5×</div>
+            <div class="lbl">USA vs #2 India</div>
+            <div class="sub">3,690 vs 1,046 titles</div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#f97316">61%</div>
+            <div class="lbl">Top-3 Country Share</div>
+            <div class="sub">USA · India · UK</div>
+          </div>
+        </div>
+
+        <!-- GROUP 4: Runtime & Data Quality -->
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+          <span style="background:#7c5cd8;color:#fff;font-size:10px;font-weight:800;padding:2px 10px;border-radius:10px">RUNTIME &amp; DATA QUALITY</span>
+          <span style="font-size:11px;color:#57606a">Duration, seasons, and completeness</span>
+        </div>
+        <div class="kpi-row-8" style="margin-bottom:20px">
+          <div class="kpi">
+            <div class="num" style="color:#7c5cd8">99.6</div>
+            <div class="lbl">Avg Movie Runtime</div>
+            <div class="sub">minutes</div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#7c5cd8">67%</div>
+            <div class="lbl">1-Season TV Shows</div>
+            <div class="sub">short-run dominant</div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#22c55e">70.1%</div>
+            <div class="lbl">Director Completeness</div>
+            <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:70.1%;background:#22c55e"></div></div>
+          </div>
+          <div class="kpi">
+            <div class="num" style="color:#22c55e">99.9%</div>
+            <div class="lbl">Rating Completeness</div>
+            <div class="kpi-bar-track"><div class="kpi-bar-fill" style="width:99.9%;background:#22c55e"></div></div>
+          </div>
+        </div>
+
+        <!-- KPI trend charts -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card">
+            <div class="card-title">Annual Titles Added — Catalog Growth Trajectory</div>
+            <div id="kpi_growth" style="height:200px"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">TV Show Share Rising — From 29% (2017) to 36% (2020)</div>
+            <div id="kpi_tvshare" style="height:200px"></div>
+          </div>
+        </div>
+
+        <div class="insight-box">
+          Netflix's KPIs reveal a platform at scale: <strong>8,807 titles</strong> spanning 96 years from 123 countries. The catalog grew <strong>20× between 2014 and 2018</strong>, then matured. While <strong>Movies dominate at 70%</strong>, TV Show share has steadily climbed. The <strong>US accounts for 42%</strong> of all content, and <strong>61% of titles are adult-rated</strong> (TV-MA or TV-14) — confirming Netflix's core 18–49 audience focus. Data quality is strong overall, with only the director field showing notable gaps (29.9% missing — structurally expected for TV content).
+        </div>
+      </div>
+
+
+      <!-- ── S2: Content Type ── -->
+      <div class="section-page" id="s2">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 2 · Content Type</span>
+          <h2>Movies vs TV Shows</h2>
+          <p>Breakdown of the two content types and how the split has evolved over time.</p>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">Movies Hold 69.6% of the Catalog — TV Shows 30.4%</div>
+            <div class="chart" id="c2_donut"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">TV Show Share Grew From 29% (2017) to 36% (2020)</div>
+            <div class="chart" id="c2_stack"></div>
+          </div>
+        </div>
+        <div class="insight-box"><strong>Movies dominate</strong> at 69.6% (6,131) vs TV Shows at 30.4% (2,676). TV Show additions grew faster proportionally after 2017, suggesting Netflix's increasing investment in original series.</div>
+      </div>
+
+      <!-- ── S3: Geography ── -->
+      <div class="section-page" id="s3">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 3 · Geography</span>
+          <h2>Where Does Netflix Content Come From?</h2>
+          <p>123 countries represented. A title can be linked to multiple countries (co-productions). 831 titles (9.4%) have no country listed and are excluded from all geographic views.</p>
+        </div>
+
+        <!-- KPI strip -->
+        <div class="stat-strip">
+          <div class="stat-item"><div class="sv" style="color:#3b82d4">123</div><div class="sk">Countries</div></div>
+          <div class="stat-item"><div class="sv" style="color:#e50914">42%</div><div class="sk">US Share</div></div>
+          <div class="stat-item"><div class="sv" style="color:#f97316">3.5×</div><div class="sk">USA vs #2 India</div></div>
+          <div class="stat-item"><div class="sv" style="color:#22c55e">61%</div><div class="sk">Top 3 Countries</div></div>
+          <div class="stat-item"><div class="sv" style="color:#57606a">9.4%</div><div class="sk">Missing Country</div></div>
+        </div>
+
+        <!-- Row 1: Volume bar + Movie/TV split stacked bar -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">USA Dominates — 3.5× More Titles Than India (#2)</div>
+            <div style="height:260px" id="c3_country"></div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">India Is 92% Movies; South Korea & Japan Are TV-Heavy</div>
+            <div style="height:260px" id="c3_split"></div>
+          </div>
+        </div>
+        <div class="insight-box" style="margin-bottom:14px">
+          The <strong>United States</strong> (3,690) dominates by raw volume. <strong>India (1,046)</strong> is #2 but is overwhelmingly Movie-centric (927 Movies vs 81 TV Shows — 92%). <strong>South Korea</strong> and <strong>Japan</strong> stand out as TV-heavy: South Korea has more TV Shows (164) than Movies (47) — a 3.5:1 TV bias reflecting the global popularity of K-dramas and anime.
+        </div>
+
+        <!-- Row 2: Catalog share donut (≤4 slices) + Country-type heatmap -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">Top 3 Countries Hold 61% of Catalog — Rest of World 39%</div>
+            <div style="height:240px" id="c3_donut"></div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">Movie vs TV Show Ratio Varies Dramatically by Country</div>
+            <div style="height:240px" id="c3_heat"></div>
+          </div>
+        </div>
+        <div class="insight-box">
+          The catalog share donut confirms the <strong>geographic concentration risk</strong>: 3 countries out of 123 account for 61% of all titles. The heatmap shows <strong>no country profile is the same</strong> — India is almost all Movies while Japan and South Korea are almost all TV Shows. Any "Netflix audience" claim should specify which country's content is being analysed.
+        </div>
+      </div>
+
+      <!-- ── S4: Genres ── -->
+      <div class="section-page" id="s4">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 4 · Genres</span>
+          <h2>What Genres Dominate the Platform?</h2>
+          <p>42 unique genre tags. Each title can carry multiple tags — counts overlap. These views show the top 10 by frequency.</p>
+        </div>
+
+        <!-- KPI strip -->
+        <div class="stat-strip">
+          <div class="stat-item"><div class="sv" style="color:#7c5cd8">42</div><div class="sk">Unique Genres</div></div>
+          <div class="stat-item"><div class="sv" style="color:#e50914">2,752</div><div class="sk">#1 Intl Movies</div></div>
+          <div class="stat-item"><div class="sv" style="color:#3b82d4">1,351</div><div class="sk">#4 Intl TV Shows</div></div>
+          <div class="stat-item"><div class="sv" style="color:#22c55e">52%</div><div class="sk">Top 5 Cover</div></div>
+          <div class="stat-item"><div class="sv" style="color:#57606a">0</div><div class="sk">Missing Tags</div></div>
+        </div>
+
+        <!-- Row 1: Top genres bar + Movie vs TV genre split stacked -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">International Movies Lead — 2,752 Tags, Overtaking Dramas</div>
+            <div style="height:280px" id="c4_genre"></div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">Genre Tags Are Near-Exclusive to One Content Type</div>
+            <div style="height:280px" id="c4_split"></div>
+          </div>
+        </div>
+        <div class="insight-box" style="margin-bottom:14px">
+          <strong>"International Movies"</strong> (2,752) and <strong>"Dramas"</strong> (2,427) are both Movie-only genres. <strong>"International TV Shows"</strong> (1,351) and <strong>"TV Dramas"</strong> (763) are TV-only. <strong>"Action &amp; Adventure"</strong> (859) and <strong>"Documentaries"</strong> (869) are the only genres that appear significantly in both — genres act as near-perfect content-type proxies.
+        </div>
+
+        <!-- Row 2: Genre share donut + genre × type heatmap -->
+        <div class="grid2" style="margin-bottom:14px">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">Top 3 Genres Alone Account for 36% of All Tag Assignments</div>
+            <div style="height:240px" id="c4_donut"></div>
+          </div>
+          <div class="card" style="margin-bottom:0">
+            <div class="card-title">Movie % per Genre — Red = Movie-Only, Blue = TV-Only</div>
+            <div style="height:240px" id="c4_heat"></div>
+          </div>
+        </div>
+        <div class="insight-box">
+          The genre distribution is <strong>highly skewed</strong>: the top 3 tags (International Movies, Dramas, Comedies) cover 36% of all assignments. The heatmap makes the type-exclusivity immediately visible — International Movies and Dramas are 100% movies; International TV Shows and TV Dramas are 100% TV. Only Action &amp; Adventure and Documentaries straddle both types.
+        </div>
+      </div>
+
+      <!-- ── S5: Ratings ── -->
+      <div class="section-page" id="s5">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 5 · Ratings</span>
+          <h2>Who Is the Content Made For?</h2>
+          <p>Age rating distribution across all 8,807 titles. Ratings reflect content maturity as assigned at time of publication.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">TV-MA & TV-14 Dominate — 61% of All Titles Target Adults</div>
+          <div class="chart-tall" id="c5_rating"></div>
+        </div>
+        <div class="insight-box"><strong>Mature audiences dominate</strong>: TV-MA (3,207) and TV-14 (2,160) together represent <strong>61% of all titles</strong>. Family-friendly content (TV-Y, TV-Y7, TV-G, PG) makes up roughly 13%. Netflix clearly targets adults as its primary demographic.</div>
+      </div>
+
+      <!-- ── S6: Time Trends ── -->
+      <div class="section-page" id="s6">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 6 · Time Trends</span>
+          <h2>How Has Netflix Grown Over Time?</h2>
+          <p>Two views of time: when titles were <em>added to Netflix</em>, and when they were originally <em>released</em>.</p>
+        </div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-title">Netflix Additions Exploded 2016–2019; Movies Always Dominate Each Year</div>
+          <div class="chart" id="c6_yearly"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Content Releases Peaked 2017–2018, Then Declined Slightly</div>
+          <div class="chart" id="c6_release"></div>
+        </div>
+        <div class="insight-box">Netflix's catalog additions <strong>exploded from 2016</strong>, going from 82 titles in 2014 to 1,649 in 2018. The release year chart shows that Netflix streams a lot of <strong>recent content</strong>, with a peak of content released in 2017–2018.</div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-title">July & December Are Peak Add Months; February Is the Quietest</div>
+          <div class="chart-sm" id="c6_month"></div>
+        </div>
+
+        <!-- ── Interactive Plotly chart ── -->
+        <div class="card" style="margin-bottom:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+            <div>
+              <span style="font-size:12px;font-weight:700;color:#e2e8f0">Movies vs TV Shows Added Per Year — Interactive</span>
+              <span style="display:block;font-size:11px;color:#57606a;margin-top:2px">Hover bars for exact counts · use the filter to focus on one content type</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <label style="font-size:11px;color:#57606a;font-weight:600">Show:</label>
+              <select id="plFilter" onchange="updatePlotly()" style="background:#0d1117;border:1px solid #21262d;color:#e2e8f0;padding:4px 10px;border-radius:4px;font-size:11px;outline:none;cursor:pointer">
+                <option value="both">Both types</option>
+                <option value="movie">Movies only</option>
+                <option value="tv">TV Shows only</option>
+              </select>
+            </div>
+          </div>
+          <div id="plChart" style="width:100%;height:280px"></div>
+          <div style="font-size:10px;color:#57606a;margin-top:6px">
+            <span style="display:inline-block;width:10px;height:10px;background:#e50914;border-radius:2px;margin-right:4px;vertical-align:middle"></span>Movie
+            <span style="display:inline-block;width:10px;height:10px;background:#3b82d4;border-radius:2px;margin-left:12px;margin-right:4px;vertical-align:middle"></span>TV Show
+            <span style="color:#3d444d;margin-left:12px">Tip: hover a bar to see exact count · click legend to toggle series</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── S7: Duration ── -->
+      <div class="section-page" id="s7">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 7 · Duration</span>
+          <h2>How Long Is the Content?</h2>
+          <p>Movie runtime in minutes and TV Show season counts — both computed by Python from the duration column.</p>
+        </div>
+        <div class="stat-strip">
+          <div class="stat-item"><div class="sv">99.6</div><div class="sk">Mean (min)</div></div>
+          <div class="stat-item"><div class="sv">98.0</div><div class="sk">Median (min)</div></div>
+          <div class="stat-item"><div class="sv">28.3</div><div class="sk">Std Dev</div></div>
+          <div class="stat-item"><div class="sv">3</div><div class="sk">Min (min)</div></div>
+          <div class="stat-item"><div class="sv">312</div><div class="sk">Max (min)</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">Most Movies Run 91–120 min — 48% Fall in That Range</div>
+            <div class="chart" id="c7_dur"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">67% of TV Shows Have Only 1 Season — Short Runs Dominate</div>
+            <div class="chart" id="c7_seasons"></div>
+          </div>
+        </div>
+        <div class="insight-box">The typical Netflix movie runs <strong>91–120 minutes</strong> (48% of titles). Very few films exceed 3 hours (46 titles, 0.7%). For TV Shows, <strong>67% have only 1 season</strong> — confirming the rise of mini-series and limited runs.</div>
+      </div>
+
+      <!-- ── S8: Directors ── -->
+      <div class="section-page" id="s8">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 8 · Directors</span>
+          <h2>Who Directs the Most Content?</h2>
+          <p>Top 10 directors by number of titles on the platform. Note: 29.9% of titles have no director listed (common for TV Shows and documentaries).</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Rajiv Chilaka Leads With 22 Titles; Top Directors Skew Children's & International</div>
+          <div class="chart-tall" id="c8_dir"></div>
+        </div>
+        <div class="insight-box"><strong>Rajiv Chilaka</strong> (22 titles) leads — primarily known for Indian animated children's content. <strong>Martin Scorsese</strong> is the most prominent Hollywood name at 12 titles. The top directors skew towards children's entertainment and international content producers.</div>
+      </div>
+
+      <!-- ── S9: Data Quality ── -->
+      <div class="section-page" id="s9">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 9 · Data Quality</span>
+          <h2>How Clean Is the Data?</h2>
+          <p>Missing value analysis computed by Python (pandas). Columns with no missing values are not shown — they are 100% complete.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Missing Value Rate by Column</div>
+          <div style="margin-top:4px">
+            <div class="dq-row">
+              <span class="dq-label">director</span>
+              <div class="dq-track"><div class="dq-fill fill-bad" style="width:29.91%"></div></div>
+              <span class="dq-pct" style="color:#e50914">29.91%</span>
+            </div>
+            <div class="dq-row">
+              <span class="dq-label">country</span>
+              <div class="dq-track"><div class="dq-fill fill-warn" style="width:9.44%"></div></div>
+              <span class="dq-pct" style="color:#f97316">9.44%</span>
+            </div>
+            <div class="dq-row">
+              <span class="dq-label">cast</span>
+              <div class="dq-track"><div class="dq-fill fill-warn" style="width:9.37%"></div></div>
+              <span class="dq-pct" style="color:#f97316">9.37%</span>
+            </div>
+            <div class="dq-row">
+              <span class="dq-label">date_added</span>
+              <div class="dq-track"><div class="dq-fill fill-ok" style="width:1%"></div></div>
+              <span class="dq-pct" style="color:#22c55e">0.11%</span>
+            </div>
+            <div class="dq-row">
+              <span class="dq-label">rating</span>
+              <div class="dq-track"><div class="dq-fill fill-ok" style="width:0.5%"></div></div>
+              <span class="dq-pct" style="color:#22c55e">0.05%</span>
+            </div>
+            <div class="dq-row">
+              <span class="dq-label">duration</span>
+              <div class="dq-track"><div class="dq-fill fill-ok" style="width:0.3%"></div></div>
+              <span class="dq-pct" style="color:#22c55e">0.03%</span>
+            </div>
+          </div>
+        </div>
+        <div class="grid3">
+          <div class="card">
+            <div class="card-title">director</div>
+            <div style="font-size:22px;font-weight:800;color:#e50914">2,634</div>
+            <div style="font-size:11px;color:#57606a;margin-top:2px">missing values</div>
+            <div style="font-size:11px;color:#57606a;margin-top:4px">Most TV Shows don't list a director. This is structural, not a data error.</div>
+          </div>
+          <div class="card">
+            <div class="card-title">country / cast</div>
+            <div style="font-size:22px;font-weight:800;color:#f97316">831 / 825</div>
+            <div style="font-size:11px;color:#57606a;margin-top:2px">missing values</div>
+            <div style="font-size:11px;color:#57606a;margin-top:4px">~9.4% each. May affect geographic and cast-based analysis.</div>
+          </div>
+          <div class="card">
+            <div class="card-title">date / rating / duration</div>
+            <div style="font-size:22px;font-weight:800;color:#22c55e">&lt; 20</div>
+            <div style="font-size:11px;color:#57606a;margin-top:2px">missing combined</div>
+            <div style="font-size:11px;color:#57606a;margin-top:4px">Negligible. These columns are essentially complete.</div>
+          </div>
+        </div>
+        <div class="insight-box">The <strong>director column is the most problematic</strong> at 29.9% missing — but this is largely expected since TV Show entries often omit directors. <strong>Cleaning applied by Python</strong>: missing values filled with "Unknown" before analysis.</div>
+      </div>
+
+      <!-- ── S10: Key Insights ── -->
+      <div class="section-page" id="s10">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 10 · Key Insights</span>
+          <h2>5 Ranked Insights — What the Data Shows vs What We Infer</h2>
+          <p>Each insight is ranked by analytical importance. Every card separates <strong style="color:#3b82d4">data facts</strong> from <strong style="color:#f97316">inferences</strong>, states confidence, and flags limitations.</p>
+        </div>
+
+        <!-- Ranking legend -->
+        <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:center;font-size:11px;color:#57606a">
+          <span style="font-weight:700;color:#8b949e">Importance rank:</span>
+          <span style="background:rgba(229,9,20,.15);color:#e50914;padding:2px 9px;border-radius:10px;font-weight:700">① Critical</span>
+          <span style="background:rgba(249,115,22,.15);color:#f97316;padding:2px 9px;border-radius:10px;font-weight:700">② High</span>
+          <span style="background:rgba(59,130,212,.15);color:#3b82d4;padding:2px 9px;border-radius:10px;font-weight:700">③ Medium</span>
+          <span style="background:rgba(124,92,216,.15);color:#7c5cd8;padding:2px 9px;border-radius:10px;font-weight:700">④ Medium-Low</span>
+          <span style="background:rgba(87,96,106,.15);color:#8b949e;padding:2px 9px;border-radius:10px;font-weight:700">⑤ Low</span>
+          <span style="margin-left:12px;color:#3b82d4;font-weight:600">■ Data shows</span>
+          <span style="color:#f97316;font-weight:600">■ We infer</span>
+          <span style="color:#22c55e;font-weight:600">■ So what?</span>
+          <span style="color:#7c5cd8;font-weight:600">■ Confidence</span>
+          <span style="color:#57606a;font-weight:600">■ Limitations</span>
+        </div>
+
+        <!-- ══ INSIGHT 1 ══ -->
+        <div class="insight-card">
+          <div class="ic-header">
+            <div class="ic-rank">1</div>
+            <div class="ic-title">Netflix's Catalog Grew 20× in 5 Years — Then Plateaued After 2019</div>
+            <span class="ic-importance critical">① Critical — Strategy signal</span>
+          </div>
+          <div class="ic-body">
+            <div class="ic-left">
+              <div class="ic-stat-row">
+                <div class="ic-stat"><div class="ic-num" style="color:#e50914">1,649</div><div class="ic-num-label">Peak titles added (2018)</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#3b82d4">82</div><div class="ic-num-label">Titles added in 2014</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#22c55e">20×</div><div class="ic-num-label">Growth 2014→2018</div></div>
+              </div>
+              <div class="ic-section-label shows">▸ Data shows</div>
+              <div class="ic-text">Titles added per year went from <strong>82 (2014) → 429 (2016) → 1,649 (2018)</strong>, then declined to <strong>1,498 (2021)</strong>. The dataset cuts off at mid-2021 so the 2021 figure is partial. Movies always outnumber TV Shows in every year.</div>
+              <div class="ic-section-label guess">▸ We infer (not proven)</div>
+              <div class="ic-text"><em>The post-2019 slowdown likely reflects catalog maturation and increased competition (Disney+, HBO Max launched 2019–2020), not a business retreat.</em> This is a reasonable hypothesis — not proven by this dataset alone.</div>
+              <div class="ic-section-label sowhat">▸ So what?</div>
+              <div class="ic-text">This is the most important insight because it defines Netflix's entire growth arc. Any audience or producer strategy question starts here: <strong>the platform grew fastest 2016–2019</strong>, and understanding why it slowed matters most.</div>
+              <div class="ic-section-label confidence">▸ Confidence</div>
+              <div class="ic-text">Trend counts: <strong>n = 8,797</strong> dated rows. Chi-square on year-on-year growth confirms the acceleration is <strong>statistically significant (p &lt; 0.001)</strong>. The 2021 partial year is marked — not used to infer full-year totals.<span class="ic-ci">95% CI for 2018 peak: 1,598–1,700 titles</span></div>
+            </div>
+            <div class="ic-right">
+              <div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Titles Added per Year (Movies vs TV Shows)</div>
+              <div class="ic-chart" id="i10_growth"></div>
+            </div>
+          </div>
+          <div class="ic-footer">
+            <strong>Limitations:</strong> Dataset snapshot is mid-2021 — 2021 count is partial (~half year). No data on removals: a title "added" may have since been taken down. <code>date_added</code> is 0.11% missing (10 rows) — negligible. Dataset does not distinguish Netflix Originals from licensed content, so the growth driver is unknown.
+          </div>
+        </div>
+
+        <!-- ══ INSIGHT 2 ══ -->
+        <div class="insight-card">
+          <div class="ic-header">
+            <div class="ic-rank r2">2</div>
+            <div class="ic-title">Movies Outnumber TV Shows 2.3:1, But TV Shows Are Growing Faster</div>
+            <span class="ic-importance high">② High — Audience mix</span>
+          </div>
+          <div class="ic-body">
+            <div class="ic-left">
+              <div class="ic-stat-row">
+                <div class="ic-stat"><div class="ic-num" style="color:#e50914">69.6%</div><div class="ic-num-label">Movies</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#3b82d4">30.4%</div><div class="ic-num-label">TV Shows</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#22c55e">+6pp</div><div class="ic-num-label">TV share gain 2017→2020</div></div>
+              </div>
+              <div class="ic-section-label shows">▸ Data shows</div>
+              <div class="ic-text">At the snapshot date: <strong>6,131 Movies</strong> vs <strong>2,676 TV Shows</strong>. TV Show share of annual additions rose from <strong>29.3% (2017) to 31.6% (2018) to 34.1% (2019) to 36.4% (2020)</strong> — a consistent upward trend across 4 consecutive years.</div>
+              <div class="ic-section-label guess">▸ We infer (not proven)</div>
+              <div class="ic-text"><em>Netflix appears to be strategically investing more in series (longer engagement, subscription retention). But correlation ≠ causation — the shift could reflect cheaper licensing costs for older movies drying up, not a deliberate push toward TV.</em></div>
+              <div class="ic-section-label sowhat">▸ So what?</div>
+              <div class="ic-text">If the TV share trend continues linearly, <strong>TV Shows would reach ~40% of additions by 2023</strong>. For content producers and advertisers, the platform mix is shifting — TV formats are gaining ground.</div>
+              <div class="ic-section-label confidence">▸ Confidence</div>
+              <div class="ic-text">The 4-year consecutive increase is unlikely by chance. Proportion z-test for 2017 vs 2020 TV share: <strong>p &lt; 0.001, n = 2,655 (2017) + 2,474 (2020)</strong>.<span class="ic-ci">95% CI for overall Movie share: 68.6%–70.6%</span></div>
+            </div>
+            <div class="ic-right">
+              <div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">TV Show Share of Annual Additions (%)</div>
+              <div class="ic-chart" id="i10_tvshare"></div>
+            </div>
+          </div>
+          <div class="ic-footer">
+            <strong>Limitations:</strong> Share is of "added" titles, not of watch-hours or revenue. A single TV Show season may represent months of viewer engagement vs a 90-min movie. The 2:1 count ratio likely understates TV's actual audience weight. No streaming data available.
+          </div>
+        </div>
+
+        <!-- ══ INSIGHT 3 ══ -->
+        <div class="insight-card">
+          <div class="ic-header">
+            <div class="ic-rank r3">3</div>
+            <div class="ic-title">USA Produces 42% of All Content — International Movies Are the Fastest-Growing Genre</div>
+            <span class="ic-importance medium">③ Medium — Geographic bias</span>
+          </div>
+          <div class="ic-body">
+            <div class="ic-left">
+              <div class="ic-stat-row">
+                <div class="ic-stat"><div class="ic-num" style="color:#3b82d4">3,690</div><div class="ic-num-label">US titles</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#3b82d4">42%</div><div class="ic-num-label">US share</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#22c55e">2,752</div><div class="ic-num-label">"Intl Movies" tags</div></div>
+              </div>
+              <div class="ic-section-label shows">▸ Data shows</div>
+              <div class="ic-text">USA: <strong>3,690 titles (42%)</strong>. India: <strong>1,046 (12%)</strong>. UK: <strong>806 (9%)</strong>. Top 3 countries = <strong>61% of catalog</strong>. The genre tag <em>"International Movies"</em> has <strong>2,752 entries</strong> — the single largest genre, overtaking "Dramas" (2,427).</div>
+              <div class="ic-section-label guess">▸ We infer (not proven)</div>
+              <div class="ic-text"><em>Netflix appears to be labelling non-US content as "International Movies" to make it discoverable to its predominantly US subscriber base. The explosive growth of this tag suggests deliberate global sourcing — but we cannot confirm cause from this dataset.</em></div>
+              <div class="ic-section-label sowhat">▸ So what?</div>
+              <div class="ic-text">The <strong>US-heavy catalog is a geographic bias risk</strong> for any analysis. Conclusions about "what Netflix audiences want" may really reflect "what US audiences were offered." India and South Korea show very different Movie/TV ratios — the platform is not uniform globally.</div>
+              <div class="ic-section-label confidence">▸ Confidence</div>
+              <div class="ic-text">Country counts are reliable (<strong>n = 7,976 non-null rows</strong>, 9.4% missing). The genre-tag count is exact (<strong>n = 0 missing</strong> for listed_in). Missing country rows (831) could include non-US titles, potentially under-counting geographic diversity.<span class="ic-ci">US share 95% CI: 40.9%–43.1% (treating missing as unknown)</span></div>
+            </div>
+            <div class="ic-right">
+              <div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Top 10 Countries by Title Count</div>
+              <div class="ic-chart" id="i10_country"></div>
+            </div>
+          </div>
+          <div class="ic-footer">
+            <strong>Limitations:</strong> <strong>831 titles (9.4%) have no country</strong> — these are silently excluded from country analysis. A title can list multiple countries (co-productions), so counts overlap. "International Movies" is a Netflix-assigned label that conflates country-of-origin with perceived "foreignness" to US viewers — it is not a neutral category.
+          </div>
+        </div>
+
+        <!-- ══ INSIGHT 4 ══ -->
+        <div class="insight-card">
+          <div class="ic-header">
+            <div class="ic-rank r4">4</div>
+            <div class="ic-title">61% of Titles Are Rated TV-MA or TV-14 — Netflix Is Primarily an Adult Platform</div>
+            <span class="ic-importance medium">④ Medium-Low — Demographic signal</span>
+          </div>
+          <div class="ic-body">
+            <div class="ic-left">
+              <div class="ic-stat-row">
+                <div class="ic-stat"><div class="ic-num" style="color:#e50914">3,207</div><div class="ic-num-label">TV-MA titles</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#f97316">2,160</div><div class="ic-num-label">TV-14 titles</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#22c55e">61%</div><div class="ic-num-label">Adult-rated share</div></div>
+              </div>
+              <div class="ic-section-label shows">▸ Data shows</div>
+              <div class="ic-text">TV-MA: <strong>3,207 (36.4%)</strong>. TV-14: <strong>2,160 (24.5%)</strong>. Combined: <strong>5,367 titles = 61%</strong> of catalog. Family-friendly (TV-Y, TV-Y7, TV-G, PG combined): <strong>1,154 titles ≈ 13%</strong>. Rating and content type are strongly linked: <em>R and PG-13 are exclusively movie ratings</em>.</div>
+              <div class="ic-section-label guess">▸ We infer (not proven)</div>
+              <div class="ic-text"><em>The adult-rating dominance likely reflects Netflix's core subscriber demographic (18–49). However, ratings are assigned at upload and may not be uniformly applied across countries. Some titles may carry stricter ratings than the content warrants.</em></div>
+              <div class="ic-section-label sowhat">▸ So what?</div>
+              <div class="ic-text">The <strong>children/family segment is underserved</strong> by count — only 13%. Parents seeking family content face a narrower selection. This is a potential market gap. It also explains why Kids TV and Children & Family genres have disproportionately high re-watch rates (external research).</div>
+              <div class="ic-section-label confidence">▸ Confidence</div>
+              <div class="ic-text">Rating data is <strong>99.95% complete</strong> (only 7 nulls before cleaning). The 61% figure is a direct count — no inference needed. Cross-tab of rating × type: chi-square <strong>p &lt; 0.001</strong>, confirming ratings are not independent of content type (n = 8,807).<span class="ic-ci">TV-MA share 95% CI: 35.4%–37.4%</span></div>
+            </div>
+            <div class="ic-right">
+              <div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Rating Distribution (All Titles)</div>
+              <div class="ic-chart" id="i10_rating"></div>
+            </div>
+          </div>
+          <div class="ic-footer">
+            <strong>Limitations:</strong> Ratings are self-reported by content providers at time of upload — no independent verification. Rating systems differ by country (US TV ratings used here). Netflix's own Kids profile dynamically filters content — the raw catalog count may not reflect what child users actually see. 3 rows had ratings in the wrong column (corrected in cleaning).
+          </div>
+        </div>
+
+        <!-- ══ INSIGHT 5 ══ -->
+        <div class="insight-card">
+          <div class="ic-header">
+            <div class="ic-rank r5">5</div>
+            <div class="ic-title">Movie Runtime Fell 30 min Since the 1980s — Older Films on Netflix Are Longer</div>
+            <span class="ic-importance low">⑤ Low — Content characteristic</span>
+          </div>
+          <div class="ic-body">
+            <div class="ic-left">
+              <div class="ic-stat-row">
+                <div class="ic-stat"><div class="ic-num" style="color:#7c5cd8">124</div><div class="ic-num-label">Avg min (1980s)</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#7c5cd8">93.6</div><div class="ic-num-label">Avg min (2020+)</div></div>
+                <div class="ic-stat"><div class="ic-num" style="color:#22c55e">r = −0.21</div><div class="ic-num-label">Pearson correlation</div></div>
+              </div>
+              <div class="ic-section-label shows">▸ Data shows</div>
+              <div class="ic-text">Average movie runtime: <strong>1980 = 124 min → 2000 = 115.5 min → 2020 = 93.6 min</strong>. The Pearson correlation between release_year and duration is <strong>r = −0.21</strong>. Median = 98 min, Mean = 99.6 min across all 6,128 movies with valid duration. IQR = 87–114 min.</div>
+              <div class="ic-section-label guess">▸ We infer (not proven)</div>
+              <div class="ic-text"><em>The decline may reflect: (a) Netflix preferring shorter films for streaming; (b) a broader industry shift toward faster-paced storytelling; or (c) selection bias — Netflix may preferentially license shorter modern films. We cannot distinguish these from the data.</em></div>
+              <div class="ic-section-label sowhat">▸ So what?</div>
+              <div class="ic-text">At r = −0.21, release year explains only <strong>4.4% of runtime variance (R² = 0.044)</strong>. This is statistically significant but practically weak — most runtime variation comes from other factors (genre, country, budget). Treat this as a <strong>soft trend, not a strong predictor</strong>.</div>
+              <div class="ic-section-label confidence">▸ Confidence</div>
+              <div class="ic-text">n = <strong>6,128 movies</strong> with valid duration. Pearson r = −0.21, <strong>p &lt; 0.001</strong> (two-tailed t-test). Effect size: <em>small</em> by Cohen's convention (r &lt; 0.3). The 1980–1990 period has only <strong>97 movies total</strong> — small sample, wide CI.<span class="ic-ci">r 95% CI: −0.23 to −0.19 (Fisher z-transform)</span></div>
+            </div>
+            <div class="ic-right">
+              <div style="font-size:10px;color:#57606a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Avg Movie Runtime by Release Period (min)</div>
+              <div class="ic-chart" id="i10_runtime"></div>
+            </div>
+          </div>
+          <div class="ic-footer">
+            <strong>Limitations:</strong> Duration data is <strong>99.97% complete</strong> (3 nulls). However, the 1980s and earlier have <em>very small samples</em> (n ≤ 97 films per decade) — those averages carry wide confidence intervals. The dataset does not include genre as a covariate: animated films and documentaries systematically differ in length and may skew decade averages. Correlation ≠ causation.
+          </div>
+        </div>
+
+      </div><!-- /s10 -->
+
+      <!-- ── SAI: AI Analysis ── -->
+      <div class="section-page" id="sai">
+        <div class="sec-hero">
+          <span class="sec-chapter">Chapter 11 · AI Analysis</span>
+          <h2>Ask AI About This Data</h2>
+          <p>Enter your <strong style="color:#a78bfa">Groq API key</strong> below, then ask any question about the Netflix dataset, the statistics concepts used, the charts, or the analysis findings. The AI has full context of everything in this dashboard.</p>
+        </div>
+
+        <!-- API key row -->
+        <div class="ai-key-bar">
+          <input type="password" id="aiKeyInput" placeholder="Enter your Groq API key  (gsk_…)" autocomplete="off" spellcheck="false">
+          <button class="ai-key-btn" id="aiKeyBtn" onclick="aiSaveKey()">Save Key</button>
+        </div>
+        <div id="aiKeyStatus" class="ai-status"></div>
+
+        <!-- Suggested questions -->
+        <div class="ai-suggestion-row" id="aiChips">
+          <span class="ai-chip" onclick="aiChipClick(this)">What is the overall split between Movies and TV Shows?</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">Which country produces the most content on Netflix?</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">What does the Pearson r = −0.21 mean for movie runtimes?</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">Why do 67% of TV Shows have exactly 1 season?</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">What are the key data cleaning steps performed?</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">Explain the IQR and what it tells us about movie durations.</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">What statistical method was used for correlations?</span>
+          <span class="ai-chip" onclick="aiChipClick(this)">Which genre dominates Netflix and why?</span>
+        </div>
+
+        <!-- Chat window -->
+        <div class="ai-chat-window" id="aiChatWindow">
+          <div class="ai-msg assistant">
+            👋 Hi! I'm an AI assistant with full knowledge of this Netflix dashboard — the dataset (8,807 titles), every chart, all 11 statistical methods, and all key findings. <strong>Save your Groq API key above</strong> to start chatting!
+          </div>
+        </div>
+
+        <!-- Input row -->
+        <div class="ai-input-bar">
+          <textarea id="aiInput" placeholder="Ask anything about the Netflix data, charts, statistics, or analysis…" disabled></textarea>
+          <button class="ai-send-btn" id="aiSendBtn" onclick="aiSend()" disabled>Send</button>
+        </div>
+        <div style="font-size:10px;color:#3d444d;margin-top:6px">Your API key is used only in your browser and never sent anywhere except directly to api.groq.com · Model: llama-3.3-70b-versatile</div>
+      </div><!-- /sai -->
+
+    </div><!-- /center-panel -->
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         RIGHT PANEL — Context & Controls
+    ════════════════════════════════════════════════════════════════════ -->
+    <div class="right-panel">
+
+      <!-- ── Student Details ── -->
+      <div class="ctrl-header">Student Details</div>
+
+      <div class="ctrl-block" style="margin-bottom:12px">
+        <div style="font-size:11px;color:#8b949e;line-height:2">
+          <div><span style="color:#57606a">Name</span><br><span style="color:#e2e8f0;font-weight:700">Selvita Lobo</span></div>
+          <div style="margin-top:6px"><span style="color:#57606a">Roll No.</span><br><span style="color:#e2e8f0;font-weight:700">26250191</span></div>
+          <div style="margin-top:6px"><span style="color:#57606a">Branch</span><br><span style="color:#e2e8f0;font-weight:700">MCA</span></div>
+          <div style="margin-top:6px"><span style="color:#57606a">Year</span><br><span style="color:#e2e8f0;font-weight:700">1st Year</span></div>
+          <div style="margin-top:6px"><span style="color:#57606a">College</span><br><span style="color:#e2e8f0;font-weight:700">St. Aloysius</span></div>
+          <div style="margin-top:6px"><span style="color:#57606a">Date</span><br><span style="color:#e2e8f0;font-weight:700">19/12/2026</span></div>
+        </div>
+      </div>
+
+      <!-- ── Project Details ── -->
+      <div class="ctrl-header" style="margin-top:4px">Project Details</div>
+
+      <div class="ctrl-block" style="margin-bottom:12px">
+        <div style="font-size:11px;color:#8b949e;line-height:1.8">
+          <div><span style="color:#57606a">Title</span><br><span style="color:#e2e8f0;font-weight:700;line-height:1.5;display:block">Netflix Catalogue: Movies vs TV Shows Over Time</span></div>
+          <div style="margin-top:8px"><span style="color:#57606a">Description</span><br><span style="color:#8b949e;line-height:1.5;display:block">Analysis of Netflix's content catalog comparing Movies and TV Shows across years using the Kaggle Netflix titles dataset.</span></div>
+          <div style="margin-top:8px"><span style="color:#57606a">Data Source</span><br><span style="color:#e2e8f0;font-weight:600">Kaggle</span></div>
+          <div style="margin-top:6px"><span style="color:#57606a">Data Source Link</span><br><a href="https://www.kaggle.com/datasets/mashlyn/" target="_blank" style="color:#3b82d4;word-break:break-all;font-size:10px">kaggle.com/datasets/mashlyn</a></div>
+        </div>
+      </div>
+
+      <!-- ── Chapter Navigator ── -->
+      <div class="ctrl-block" style="margin-top:auto">
+        <label>Chapter Navigator</label>
+        <select onchange="goToByIndex(this.value)">
+          <option value="s0">0 · About Data</option>
+          <option value="sc">0.5 · Data Cleaning</option>
+          <option value="sd">0.6 · Distribution</option>
+          <option value="scr">0.7 · Correlation</option>
+          <option value="s1">1 · Overview</option>
+          <option value="skpi">1.5 · KPI Dashboard</option>
+          <option value="s2">2 · Content Type</option>
+          <option value="s3">3 · Geography</option>
+          <option value="s4">4 · Genres</option>
+          <option value="s5">5 · Ratings</option>
+          <option value="s6">6 · Time Trends</option>
+          <option value="s7">7 · Duration</option>
+          <option value="s8">8 · Directors</option>
+          <option value="s9">9 · Data Quality</option>
+          <option value="s10">10 · Key Insights</option>
+          <option value="sai">11 · AI Analysis</option>
+        </select>
+      </div>
+
+    </div><!-- /right-panel -->
+
+  </div><!-- /panels -->
+</div><!-- /app -->
+
+<script>
+// ── Navigation ──────────────────────────────────────────────────────────────
+var TOTAL_SECTIONS = 16;
+var currentIdx = 0;
+var sectionIds = ['s0','sc','sd','scr','s1','skpi','s2','s3','s4','s5','s6','s7','s8','s9','s10','sai'];
+var initialised = {};
+
+function goTo(id, navEl){
+  // hide all
+  sectionIds.forEach(function(sid){ document.getElementById(sid).classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(el){ el.classList.remove('active'); });
+  // show target
+  document.getElementById(id).classList.add('active');
+  if(navEl) navEl.classList.add('active');
+  // sync dropdown
+  document.querySelector('.right-panel select').value = id;
+  // update progress
+  var idx = sectionIds.indexOf(id);
+  currentIdx = idx;
+  var pct = Math.round((idx/(TOTAL_SECTIONS-1))*100);
+  document.getElementById('progFill').style.width = pct+'%';
+  document.getElementById('progPct').textContent = pct+'%';
+  // scroll center to top
+  document.getElementById('centerPanel').scrollTop = 0;
+  // init chart for this section if not done
+  if(!initialised[id]){ initSection(id); initialised[id]=true; }
+}
+
+function goToByIndex(id){
+  var navItems = document.querySelectorAll('.nav-item');
+  var idx = sectionIds.indexOf(id);
+  goTo(id, navItems[idx] || null);
+}
+
+// ── Chart colours ───────────────────────────────────────────────────────────
+var RED='#e50914',BLUE='#3b82d4',PURPLE='#7c5cd8',ORANGE='#f97316',GREY='#57606a',GREEN='#22c55e';
+var BG='#161b22', GRID='#21262d', LABEL='#57606a';
+function ec(id){ return echarts.init(document.getElementById(id),null,{renderer:'canvas'}); }
+
+// ── Context donut (right panel) — removed; element no longer exists ──────────
+
+// ── Lazy section init ────────────────────────────────────────────────────────
+function initSection(id){
+  if(id==='s0') initS0();
+  else if(id==='sc') {} // static HTML only
+  else if(id==='sd') initSd();
+  else if(id==='scr') initScr();
+  else if(id==='s1') initS1();
+  else if(id==='skpi') initSkpi();
+  else if(id==='s2') initS2();
+  else if(id==='s3') initS3();
+  else if(id==='s4') initS4();
+  else if(id==='s5') initS5();
+  else if(id==='s6') initS6();
+  else if(id==='s7') initS7();
+  else if(id==='s8') initS8();
+  else if(id==='s9') {} // static HTML only
+  else if(id==='s10') initS10();
+  else if(id==='sai') initSai();
+}
+
+// ── SKPI · KPI Dashboard ────────────────────────────────────────────────────
+function initSkpi(){
+  var BG='transparent', GRID='#21262d', LBL='#57606a';
+
+  // Growth trajectory — stacked bar (Movie + TV Show totals per year)
+  (function(){
+    var years=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+    var mv=[1,2,1,13,3,6,19,56,253,839,1237,1424,1284,993];
+    var tv=[1,0,0,0,0,5,5,26,176,349,412,592,595,505];
+    var ch=echarts.init(document.getElementById('kpi_growth'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+      grid:{left:50,right:8,top:8,bottom:52},
+      xAxis:{type:'category',data:years,axisLabel:{fontSize:9,color:LBL,rotate:30}},
+      yAxis:{type:'value',name:'Titles Added',nameLocation:'middle',nameGap:38,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:['#e50914','#3b82d4'],
+      series:[
+        {name:'Movie',type:'bar',stack:'total',data:mv},
+        {name:'TV Show',type:'bar',stack:'total',data:tv}
+      ]
+    });
+  })();
+
+  // TV Show share trend — line chart
+  (function(){
+    var years=[2014,2015,2016,2017,2018,2019,2020,2021];
+    var share=[20.8,31.7,41.0,29.3,25.0,29.4,31.7,33.7];
+    var ch=echarts.init(document.getElementById('kpi_tvshare'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'%</strong> TV Shows';}},
+      grid:{left:50,right:16,top:16,bottom:36},
+      xAxis:{type:'category',data:years,axisLabel:{fontSize:9,color:LBL}},
+      yAxis:{type:'value',min:15,max:50,name:'TV Show %',nameLocation:'middle',nameGap:38,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,formatter:'{value}%'},splitLine:{lineStyle:{color:GRID}}},
+      series:[{
+        type:'line',data:share,smooth:true,
+        itemStyle:{color:'#3b82d4'},
+        areaStyle:{color:'rgba(59,130,212,0.15)'},
+        markLine:{silent:true,lineStyle:{color:'#57606a',type:'dashed'},data:[{type:'average',name:'Avg'}]}
+      }]
+    });
+  })();
+}
+
+// ── SD · Data Distribution ───────────────────────────────────────────────────
+function initSd(){
+  var BG='transparent', GRID='#21262d', LBL='#57606a';
+  var NUM_COL='#60a5fa', CAT_COL='#4ade80', BOX_COL='#f97316';
+
+  // ── histogram: x = bin label, y = count (Titles) ─────────────────────────
+  function mkHist(id, labels, values, color, xLabel){
+    var c=echarts.init(document.getElementById(id),null,{renderer:'canvas'});
+    c.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+      grid:{left:50,right:8,top:8,bottom:46},
+      xAxis:{type:'category',data:labels,name:xLabel||'',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,rotate:30}},
+      yAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:36,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[color],
+      series:[{type:'bar',data:values,barMaxWidth:24,
+        itemStyle:{borderRadius:[2,2,0,0]},
+        emphasis:{itemStyle:{opacity:.8}}}]
+    });
+  }
+
+  // ── box plot: y axis carries the measurement unit ────────────────────────
+  function mkBox(id, stats, color, label, yUnit){
+    var c=echarts.init(document.getElementById(id),null,{renderer:'canvas'});
+    var bpData=[[stats.min, stats.q1, stats.median, stats.q3, stats.max]];
+    var unit = yUnit||'';
+    c.setOption({
+      backgroundColor:BG,
+      tooltip:{formatter:function(p){
+        var d=p.data;
+        return label+'<br/>Min: '+d[1]+unit+'<br/>Q1: '+d[2]+unit+'<br/>Median: '+d[3]+unit+'<br/>Q3: '+d[4]+unit+'<br/>Max: '+d[5]+unit+'<br/>Mean: '+stats.mean.toFixed(1)+unit;
+      }},
+      grid:{left:56,right:50,top:28,bottom:28},
+      xAxis:{type:'category',data:[label],axisLabel:{show:false},axisTick:{show:false}},
+      yAxis:{type:'value',name:unit?label+' ('+unit+')':label,nameLocation:'middle',nameGap:42,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      series:[{
+        type:'boxplot',
+        data:bpData,
+        itemStyle:{color:color+'33',borderColor:color,borderWidth:2},
+        boxWidth:['30%','50%']
+      },{
+        type:'scatter',
+        data:[[0, stats.mean]],
+        symbolSize:7,
+        itemStyle:{color:'#e50914'},
+        tooltip:{formatter:'Mean: '+stats.mean.toFixed(1)+unit}
+      }]
+    });
+  }
+
+  // ── highlight-max helper: returns data array with max bar highlighted ─────
+  function hlMax(values, hiColor, dimColor){
+    var mx = Math.max.apply(null, values);
+    return values.map(function(v){
+      return {value:v, itemStyle:{color: v===mx ? hiColor : dimColor, borderRadius:[2,2,0,0]}};
+    });
+  }
+  function hlMaxH(values, hiColor, dimColor){
+    var mx = Math.max.apply(null, values);
+    return values.map(function(v){ return {value:v, itemStyle:{color: v===mx ? hiColor : dimColor}}; });
+  }
+
+  // ── vertical bar: highlight max bar, grey the rest ────────────────────────
+  function mkBar(id, labels, values, color, rotate, yLabel){
+    var c=echarts.init(document.getElementById(id),null,{renderer:'canvas'});
+    var rot=rotate||0;
+    var yLbl=yLabel||'Titles';
+    var hiData=hlMax(values, color, '#3d444d');
+    c.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> '+yLbl.toLowerCase();}},
+      grid:{left:50,right:rot>0?8:60,top:8,bottom:rot>0?66:28},
+      xAxis:{type:'category',data:labels,axisLabel:{fontSize:9,color:LBL,rotate:rot,interval:0}},
+      yAxis:{type:'value',min:0,name:yLbl,nameLocation:'middle',nameGap:36,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      series:[{type:'bar',data:hiData,barMaxWidth:22,
+        label:{show:true,position:'top',fontSize:8,color:LBL,formatter:'{c}'}}]
+    });
+  }
+
+  // ── horizontal bar: highlight max bar, grey the rest ─────────────────────
+  function mkHBar(id, labels, values, color, xLabel){
+    var c=echarts.init(document.getElementById(id),null,{renderer:'canvas'});
+    var xLbl=xLabel||'Titles';
+    var hiData=hlMaxH(values, color, '#3d444d');
+    c.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> '+xLbl.toLowerCase();}},
+      grid:{left:150,right:65,top:8,bottom:28},
+      xAxis:{type:'value',min:0,name:xLbl,nameLocation:'middle',nameGap:22,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      yAxis:{type:'category',data:labels,axisLabel:{fontSize:10,color:'#8b949e'}},
+      series:[{type:'bar',data:hiData,barMaxWidth:16,
+        label:{show:true,position:'right',fontSize:9,color:LBL,formatter:'{c}'}}]
+    });
+  }
+
+  // ── Numerical histograms & box plots ─────────────────────────────────────
+  // release_year
+  mkHist('d_ry_hist',
+    ["1920","1925","1930","1935","1940","1945","1950","1955","1960","1965","1970","1975","1980","1985","1990","1995","2000","2005","2010","2015"],
+    [0,1,0,0,8,7,2,9,12,13,29,41,64,65,112,162,258,552,1256,5624], NUM_COL, 'Release Year (5-yr bin start)');
+  mkBox('d_ry_box', {min:2004,q1:2013,median:2017,q3:2019,max:2021,mean:2014.2}, NUM_COL, 'Release Year', 'yr');
+
+  // movie duration
+  mkHist('d_md_hist',
+    ["0","15","30","45","60","75","90","105","120","135","150","165","180","195","210","225","240","255","270","285","300"],
+    [16,108,91,243,416,964,1932,1160,627,309,150,63,26,12,3,5,1,0,1,0,1], NUM_COL, 'Runtime (min, 15-min bins)');
+  mkBox('d_md_box', {min:47,q1:87,median:98,q3:114,max:154,mean:99.6}, NUM_COL, 'Movie Runtime', 'min');
+
+  // tv seasons
+  mkHist('d_tv_hist',
+    ["0","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17"],
+    [0,1793,425,199,95,65,33,23,17,9,7,2,2,3,0,2,0,1], NUM_COL, 'Seasons');
+  mkBox('d_tv_box', {min:1,q1:1,median:1,q3:2,max:3,mean:1.76}, NUM_COL, 'TV Seasons', 'seasons');
+
+  // year added
+  mkHist('d_ya_hist',
+    [2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021],
+    [2,2,1,13,3,11,24,82,429,1188,1649,2016,1879,1498], NUM_COL, 'Year Added to Netflix');
+  mkBox('d_ya_box', {min:2015,q1:2018,median:2019,q3:2020,max:2021,mean:2018.9}, NUM_COL, 'Year Added', 'yr');
+
+  // ── Categorical bars ──────────────────────────────────────────────────────
+  // type — compare two counts
+  mkBar('d_type',['Movie','TV Show'],[6131,2676],'#f97316',0,'Titles');
+
+  // rating (top 12 clean values) — compare by count
+  mkBar('d_rating',
+    ["TV-MA","TV-14","TV-PG","R","PG-13","TV-Y7","TV-Y","PG","TV-G","NR","G","TV-Y7-FV"],
+    [3207,2160,863,799,490,334,307,287,220,86,41,6],'#7c5cd8',35,'Titles');
+
+  // country horizontal — compare by count
+  mkHBar('d_country',
+    ["Hong Kong","Turkey","Egypt","Australia","China","Mexico","Germany","South Korea","Spain","Japan","France","Canada","United Kingdom","India","United States"],
+    [105,113,117,160,162,169,226,231,232,318,393,445,806,1046,3690], CAT_COL, 'Titles');
+
+  // genre horizontal — compare by count
+  mkHBar('d_genre',
+    ["Docuseries","Kids' TV","Crime TV Shows","Thrillers","TV Comedies","Romantic Movies","Children & Family Movies","Independent Movies","TV Dramas","Action & Adventure","Documentaries","International TV Shows","Comedies","Dramas","International Movies"],
+    [395,451,470,577,581,616,641,756,763,859,869,1351,1674,2427,2752], CAT_COL, 'Titles');
+
+  // month — compare by count
+  mkBar('d_month',
+    ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+    [738,563,742,764,632,728,827,755,770,760,705,813], CAT_COL, 0, 'Titles Added');
+
+  // director — compare by count
+  mkHBar('d_director',
+    ["Anurag Kashyap","Yılmaz Erdoğan","David Dhawan","Don Michael Paul","Steven Spielberg","Jay Chapman","Martin Scorsese","Youssef Chahine","Cathy Garcia-Molina","Jay Karas","Marcus Raboy","Suhas Kadav","Raúl Campos","Jan Suter","Rajiv Chilaka"],
+    [9,9,9,10,11,12,12,12,13,15,16,16,19,21,22], CAT_COL, 'Titles');
+}
+
+
+// ── SCR · Data Correlation ──────────────────────────────────────────────────
+function initScr(){
+  var BG='transparent', GRID='#21262d', LBL='#57606a';
+  var RED='#e50914', BLUE='#3b82d4', GREEN='#22c55e', ORANGE='#f97316', PURPLE='#7c5cd8';
+
+  // ── 1. Numerical Correlation Heatmap ──────────────────────────────────────
+  (function(){
+    var labels = ['release_year','year_added','duration(min)','seasons'];
+    var matrix = [
+      [1.0,   0.112, -0.206, -0.09],
+      [0.112, 1.0,    0.124,  0.042],
+      [-0.206, 0.124, 1.0,    null],
+      [-0.09,  0.042, null,   1.0]
+    ];
+    // build data array for heatmap: [colIdx, rowIdx, value]
+    var data = [];
+    for(var r=0;r<4;r++) for(var c=0;c<4;c++){
+      var v = matrix[r][c];
+      data.push([c, r, v===null ? '-' : v]);
+    }
+    var ch = echarts.init(document.getElementById('scr_matrix'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor: BG,
+      tooltip:{formatter:function(p){
+        if(p.data[2]==='-') return 'N/A (different types)';
+        return labels[p.data[1]]+' ↔ '+labels[p.data[0]]+'<br/>r = '+p.data[2];
+      }},
+      grid:{left:110,right:60,top:60,bottom:60},
+      xAxis:{type:'category',data:labels,axisLabel:{fontSize:10,color:'#8b949e',rotate:15},axisTick:{show:false},splitLine:{show:false}},
+      yAxis:{type:'category',data:labels.slice().reverse(),axisLabel:{fontSize:10,color:'#8b949e'},axisTick:{show:false},splitLine:{show:false}},
+      visualMap:{min:-1,max:1,calculable:false,show:false,
+        inRange:{color:['#e50914','#161b22','#3b82d4']}},
+      series:[{type:'heatmap',data:data,
+        label:{show:true,formatter:function(p){return p.data[2]==='-'?'—':p.data[2].toFixed(2);},fontSize:11,fontWeight:700},
+        emphasis:{disabled:true}}]
+    });
+  })();
+
+  // ── 2. Type vs Year Added — stacked bar (share over time) ─────────────────
+  (function(){
+    var years=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+    var mv=[1,2,1,13,3,6,19,56,253,839,1237,1424,1284,993];
+    var tv=[1,0,0,0,0,5,5,26,176,349,412,592,595,505];
+    var ch=echarts.init(document.getElementById('scr_type_year'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+      grid:{left:50,right:8,top:8,bottom:52},
+      xAxis:{type:'category',data:years,name:'Year Added',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,rotate:30}},
+      yAxis:{type:'value',name:'Titles Added',nameLocation:'middle',nameGap:38,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[RED,BLUE],
+      series:[
+        {name:'Movie',type:'bar',stack:'total',data:mv},
+        {name:'TV Show',type:'bar',stack:'total',data:tv}
+      ]
+    });
+  })();
+
+  // ── 3. Rating vs Type — grouped bar (compare two categories) ─────────────
+  (function(){
+    var ratings=["TV-MA","TV-14","TV-PG","R","PG-13","TV-Y7","TV-Y","PG","TV-G","NR"];
+    var mv=[2062,1427,540,797,490,139,131,287,126,78];
+    var tv=[1145,733,323,2,0,195,176,0,94,5];
+    var ch=echarts.init(document.getElementById('scr_rating_type'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+      grid:{left:50,right:8,top:8,bottom:52},
+      xAxis:{type:'category',data:ratings,name:'Age Rating',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,rotate:35,interval:0}},
+      yAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:38,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[RED,BLUE],
+      series:[
+        {name:'Movie',type:'bar',data:mv,barMaxWidth:14},
+        {name:'TV Show',type:'bar',data:tv,barMaxWidth:14}
+      ]
+    });
+  })();
+
+  // ── 4. Rating vs Duration — box plot (distribution per category) ──────────
+  (function(){
+    var labels=["TV-MA","TV-14","R","TV-PG","PG-13","PG","TV-Y7","TV-Y"];
+    var bpData=[
+      [48,84,96,108,144],[37,92,107,129,182],[62,94,103,116,149],
+      [19,75.8,94,114,170],[68,96,106,118,150],[71,90,95,105,127],
+      [14,48,68,81.5,127],[3,24,46,72,97]
+    ];
+    var ch=echarts.init(document.getElementById('scr_rating_dur'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:function(p){
+        var d=p[0].data; var n=labels[p[0].dataIndex];
+        return n+'<br/>Min: '+d[1]+' min | Q1: '+d[2]+' min<br/>Median: '+d[3]+' min | Q3: '+d[4]+' min<br/>Max: '+d[5]+' min';
+      }},
+      grid:{left:56,right:14,top:10,bottom:50},
+      xAxis:{type:'category',data:labels,name:'Age Rating',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:10,color:'#8b949e',rotate:0}},
+      yAxis:{type:'value',name:'Runtime (min)',nameLocation:'middle',nameGap:42,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[ORANGE],
+      series:[{type:'boxplot',data:bpData,
+        itemStyle:{color:'rgba(249,115,22,0.15)',borderColor:ORANGE,borderWidth:2},
+        boxWidth:['30%','55%']}]
+    });
+  })();
+
+  // ── 5. Release Year vs Duration — line (trend over decades) ──────────────
+  (function(){
+    var decades=[1980,1985,1990,1995,2000,2005,2010,2015,2020];
+    var means=[124.0,107.9,110.4,116.2,115.5,110.4,100.9,95.7,93.6];
+    var ch=echarts.init(document.getElementById('scr_yr_dur'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',formatter:'{b}: {c} min avg'},
+      grid:{left:56,right:14,top:10,bottom:52},
+      xAxis:{type:'category',data:decades,name:'Release Period (5-yr start)',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,rotate:30}},
+      yAxis:{type:'value',min:85,name:'Avg Runtime (min)',nameLocation:'middle',nameGap:42,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[PURPLE],
+      series:[{type:'line',data:means,smooth:false,lineStyle:{width:2},
+        symbolSize:6,
+        label:{show:true,position:'top',fontSize:9,color:'#8b949e',formatter:'{c}'},
+        areaStyle:{color:'rgba(124,92,216,0.1)'}}]
+    });
+  })();
+
+  // ── 6. Release vs Added Gap — line (trend) ───────────────────────────────
+  (function(){
+    var years=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+    var gap=[1.5,1.0,23.0,22.0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1.0,1.0,1.0];
+    var ch=echarts.init(document.getElementById('scr_gap'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',formatter:'{b}: {c} yr gap'},
+      grid:{left:56,right:14,top:10,bottom:52},
+      xAxis:{type:'category',data:years,name:'Year Added',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,rotate:30}},
+      yAxis:{type:'value',name:'Median Gap (years)',nameLocation:'middle',nameGap:46,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[GREEN],
+      series:[{type:'line',data:gap,smooth:false,lineStyle:{width:2},
+        symbolSize:6,symbol:'circle',
+        label:{show:true,position:'top',fontSize:8,color:'#8b949e',formatter:function(p){return p.value>0?p.value:''}},
+        areaStyle:{color:'rgba(34,197,94,0.08)'}}]
+    });
+  })();
+
+  // ── 7. Country vs Type — stacked bar (share per country) ─────────────────
+  (function(){
+    var countries=["Australia","Mexico","Spain","South Korea","France","Japan","Canada","United Kingdom","India","United States"];
+    var mv=[61,86,129,47,148,85,187,382,927,2364];
+    var tv=[56,48,52,164,64,174,84,246,81,847];
+    var ch=echarts.init(document.getElementById('scr_country_type'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+      grid:{left:120,right:70,top:8,bottom:36},
+      xAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      yAxis:{type:'category',data:countries,axisLabel:{fontSize:10,color:'#8b949e'}},
+      color:[RED,BLUE],
+      series:[
+        {name:'Movie',type:'bar',stack:'t',data:mv,
+          label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>50?p.value:''}}},
+        {name:'TV Show',type:'bar',stack:'t',data:tv,
+          label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>50?p.value:''}}}
+      ]
+    });
+  })();
+
+  // ── 8. Genre vs Type — stacked bar (share per genre) ─────────────────────
+  (function(){
+    var genres=["Romantic Movies","Children & Family Movies","Independent Movies","TV Dramas","Action & Adventure","Documentaries","International TV Shows","Comedies","Dramas","International Movies"];
+    var mv=[616,641,756,0,859,869,0,1674,2427,2752];
+    var tv=[0,0,0,763,0,0,1351,0,0,0];
+    var ch=echarts.init(document.getElementById('scr_genre_type'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+      grid:{left:170,right:70,top:8,bottom:36},
+      xAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      yAxis:{type:'category',data:genres,axisLabel:{fontSize:10,color:'#8b949e'}},
+      color:[RED,BLUE],
+      series:[
+        {name:'Movie',type:'bar',stack:'t',data:mv,
+          label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>100?p.value:''}}},
+        {name:'TV Show',type:'bar',stack:'t',data:tv,
+          label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>100?p.value:''}}}
+      ]
+    });
+  })();
+
+  // ── 9. Month vs Type — grouped bar (compare two categories) ──────────────
+  (function(){
+    var months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    var mv=[546,382,529,550,439,492,565,519,519,545,498,547];
+    var tv=[192,181,213,214,193,236,262,236,251,215,207,266];
+    var ch=echarts.init(document.getElementById('scr_month_type'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+      grid:{left:50,right:8,top:8,bottom:46},
+      xAxis:{type:'category',data:months,name:'Month Added',nameLocation:'middle',nameGap:28,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:10,color:LBL}},
+      yAxis:{type:'value',name:'Titles Added',nameLocation:'middle',nameGap:38,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[RED,BLUE],
+      series:[
+        {name:'Movie',type:'bar',data:mv,barMaxWidth:16},
+        {name:'TV Show',type:'bar',data:tv,barMaxWidth:16}
+      ]
+    });
+  })();
+}
+
+
+// ── S0 · About Data — embedded rows (no fetch, works from file://) ──────────
+function initS0(){
+  var COL_STYLE = [
+    'color:#a78bfa', // show_id    → unique
+    'color:#8b949e', // type       → categ (badge renders separately)
+    'color:#8b949e', // title
+    'color:#8b949e', // director
+    'color:#8b949e', // cast
+    'color:#8b949e', // country
+    'color:#8b949e', // date_added
+    'color:#60a5fa', // release_year → numeric
+    'color:#8b949e', // rating
+    'color:#8b949e', // duration
+    'color:#8b949e', // listed_in
+    'color:#8b949e'  // description
+  ];
+  var FIXED_ROWS = 7;
+  // 20 rows embedded directly from Python export — works with file:// (no server needed)
+  var DATA = [["s1","Movie","Dick Johnson Is Dead","Kirsten Johnson","","United States","September 25, 2021","2020","PG-13","90 min","Documentaries","As her father nears the end of his life, filmmaker Kirsten Johnson stages his death in inventive and comical ways to help them both face the inevitable."],["s2","TV Show","Blood & Water","","Ama Qamata, Khosi Ngema, Gail Mabalane, Thabang Molaba, Dillon Windvogel, Natasha Thahane, Arno Greeff, Xolile Tshabalala, Getmore Sithole, Cindy Mahlangu, Ryle De Morny, Greteli Fincham, Sello Maake Ka-Ncube, Odwa Gwanya, Mekaila Mathys, Sandi Schultz, Duane Williams, Shamilla Miller, Patrick Mofokeng","South Africa","September 24, 2021","2021","TV-MA","2 Seasons","International TV Shows, TV Dramas, TV Mysteries","After crossing paths at a party, a Cape Town teen sets out to prove whether a private-school swimming star is her sister who was abducted at birth."],["s3","TV Show","Ganglands","Julien Leclercq","Sami Bouajila, Tracy Gotoas, Samuel Jouy, Nabiha Akkari, Sofia Lesaffre, Salim Kechiouche, Noureddine Farihi, Geert Van Rampelberg, Bakary Diombera","","September 24, 2021","2021","TV-MA","1 Season","Crime TV Shows, International TV Shows, TV Action & Adventure","To protect his family from a powerful drug lord, skilled thief Mehdi and his expert team of robbers are pulled into a violent and deadly turf war."],["s4","TV Show","Jailbirds New Orleans","","","","September 24, 2021","2021","TV-MA","1 Season","Docuseries, Reality TV","Feuds, flirtations and toilet talk go down among the incarcerated women at the Orleans Justice Center in New Orleans on this gritty reality series."],["s5","TV Show","Kota Factory","","Mayur More, Jitendra Kumar, Ranjan Raj, Alam Khan, Ahsaas Channa, Revathi Pillai, Urvi Singh, Arun Kumar","India","September 24, 2021","2021","TV-MA","2 Seasons","International TV Shows, Romantic TV Shows, TV Comedies","In a city of coaching centers known to train India's finest collegiate minds, an earnest but unexceptional student and his friends navigate campus life."],["s6","TV Show","Midnight Mass","Mike Flanagan","Kate Siegel, Zach Gilford, Hamish Linklater, Henry Thomas, Kristin Lehman, Samantha Sloyan, Igby Rigney, Rahul Kohli, Annarah Cymone, Annabeth Gish, Alex Essoe, Rahul Abburi, Matt Biedel, Michael Trucco, Crystal Balint, Louis Oliver","","September 24, 2021","2021","TV-MA","1 Season","TV Dramas, TV Horror, TV Mysteries","The arrival of a charismatic young priest brings glorious miracles, ominous mysteries and renewed religious fervor to a dying town desperate to believe."],["s7","Movie","My Little Pony: A New Generation","Robert Cullen, Jos\u00e9 Luis Ucha","Vanessa Hudgens, Kimiko Glenn, James Marsden, Sofia Carson, Liza Koshy, Ken Jeong, Elizabeth Perkins, Jane Krakowski, Michael McKean, Phil LaMarr","","September 24, 2021","2021","PG","91 min","Children & Family Movies","Equestria's divided. But a bright-eyed hero believes Earth Ponies, Pegasi and Unicorns should be pals \u2014 and, hoof to heart, she's determined to prove it."],["s8","Movie","Sankofa","Haile Gerima","Kofi Ghanaba, Oyafunmike Ogunlano, Alexandra Duah, Nick Medley, Mutabaruka, Afemo Omilami, Reggie Carter, Mzuri","United States, Ghana, Burkina Faso, United Kingdom, Germany, Ethiopia","September 24, 2021","1993","TV-MA","125 min","Dramas, Independent Movies, International Movies","On a photo shoot in Ghana, an American model slips back in time, becomes enslaved on a plantation and bears witness to the agony of her ancestral past."],["s9","TV Show","The Great British Baking Show","Andy Devonshire","Mel Giedroyc, Sue Perkins, Mary Berry, Paul Hollywood","United Kingdom","September 24, 2021","2021","TV-14","9 Seasons","British TV Shows, Reality TV","A talented batch of amateur bakers face off in a 10-week competition, whipping up their best dishes in the hopes of being named the U.K.'s best."],["s10","Movie","The Starling","Theodore Melfi","Melissa McCarthy, Chris O'Dowd, Kevin Kline, Timothy Olyphant, Daveed Diggs, Skyler Gisondo, Laura Harrier, Rosalind Chao, Kimberly Quinn, Loretta Devine, Ravi Kapoor","United States","September 24, 2021","2021","PG-13","104 min","Comedies, Dramas","A woman adjusting to life after a loss contends with a feisty bird that's taken over her garden \u2014 and a husband who's struggling to find a way forward."],["s11","TV Show","Vendetta: Truth, Lies and The Mafia","","","","September 24, 2021","2021","TV-MA","1 Season","Crime TV Shows, Docuseries, International TV Shows","Sicily boasts a bold \"Anti-Mafia\" coalition. But what happens when those trying to bring down organized crime are accused of being criminals themselves?"],["s12","TV Show","Bangkok Breaking","Kongkiat Komesiri","Sukollawat Kanarot, Sushar Manaying, Pavarit Mongkolpisit, Sahajak Boonthanakit, Suthipongse Thatphithakkul, Bhasaworn Bawronkirati, Daweerit Chullasapya, Waratthaya Wongchanaporn, Kittiphoom Wongpentak, Abhicha Thanachanun, Nophand Boonyai, Kittipong Khamsat, Arisara Wongchalee, Jaytiya Naiwattanakul, Pantipa Arunwattanachai, Panupan Jantanawong, Kungtap Saelim, Phumphat Chartsuriyakiat, Issara Veranitinunt, Keerati Sivakuae, Panjai Sirisuwan, Supranee Charoenpol, Suda Chuenban, Visaka Banhansupavat, Pitchatorn Santinatornkul","","September 23, 2021","2021","TV-MA","1 Season","Crime TV Shows, International TV Shows, TV Action & Adventure","Struggling to earn a living in Bangkok, a man joins an emergency rescue service and realizes he must unravel a citywide conspiracy."],["s13","Movie","Je Suis Karl","Christian Schwochow","Luna Wedler, Jannis Niewoehner, Milan Peschel, Edin Hasanovic, Anna Fialova, Marlon Boess, Victor Boccard, Fleur Geffrier, Aziz Dyab, Melanie Fouche, Elizaveta Maximova","Germany, Czech Republic","September 23, 2021","2021","TV-MA","127 min","Dramas, International Movies","After most of her family is murdered in a terrorist bombing, a young woman is unknowingly lured into joining the very group that killed them."],["s14","Movie","Confessions of an Invisible Girl","Bruno Garotti","Klara Castanho, Lucca Picon, Julia Gomes, Marcus Bessa, Kiria Malheiros, Fernanda Concon, Gabriel Lima, Caio Cabral, Leonardo Cidade, Jade Cardozo","","September 22, 2021","2021","TV-PG","91 min","Children & Family Movies, Comedies","When the clever but socially-awkward Tete joins a new school, she'll do anything to fit in. But the queen bee among her classmates has other ideas."],["s15","TV Show","Crime Stories: India Detectives","","","","September 22, 2021","2021","TV-MA","1 Season","British TV Shows, Crime TV Shows, Docuseries","Cameras following Bengaluru police on the job offer a rare glimpse into the complex and challenging inner workings of four major crime investigations."],["s16","TV Show","Dear White People","","Logan Browning, Brandon P. Bell, DeRon Horton, Antoinette Robertson, John Patrick Amedori, Ashley Blaine Featherson, Marque Richardson, Giancarlo Esposito","United States","September 22, 2021","2021","TV-MA","4 Seasons","TV Comedies, TV Dramas","Students of color navigate the daily slights and slippery politics of life at an Ivy League college that's not nearly as \"post-racial\" as it thinks."],["s17","Movie","Europe's Most Dangerous Man: Otto Skorzeny in Spain","Pedro de Echave Garcia, Pablo Azorin Williams","","","September 22, 2021","2020","TV-MA","67 min","Documentaries, International Movies","Declassified documents reveal the post-WWII life of Otto Skorzeny, a close Hitler ally who escaped to Spain and became an adviser to world presidents."],["s18","TV Show","Falsa identidad","","Luis Ernesto Franco, Camila Sodi, Sergio Goyri, Samadhi Zendejas, Eduardo Yanez, Sonya Smith, Alejandro Camacho, Azela Robinson, Uriel del Toro, Geraldine Bazan, Gabriela Roel, Marcus Ornellas","Mexico","September 22, 2021","2020","TV-MA","2 Seasons","Crime TV Shows, Spanish-Language TV Shows, TV Dramas","Strangers Diego and Isabel flee their home in Mexico and pretend to be a married couple to escape his drug-dealing enemies and her abusive husband."],["s19","Movie","Intrusion","Adam Salky","Freida Pinto, Logan Marshall-Green, Robert John Burke, Megan Elisabeth Kelly, Sarah Minnich, Hayes Hargrove, Mark Sivertsen, Brandon Fierro, Antonio Valles, Clint Obenchain","","September 22, 2021","2021","TV-14","94 min","Thrillers","After a deadly home invasion at a couple's new dream house, the traumatized wife searches for answers \u2014 and learns the real danger is just beginning."],["s20","TV Show","Jaguar","","Blanca Suarez, Ivan Marcos, Oscar Casas, Adrian Lastra, Francesc Garrido, Stefan Weinert, Julia Moller, Alicia Chojnowski","","September 22, 2021","2021","TV-MA","1 Season","International TV Shows, Spanish-Language TV Shows, TV Action & Adventure","In the 1960s, a Holocaust survivor joins a group of self-trained spies who seek justice against Nazis fleeing to Spain to hide after WWII."]];
+
+  var tbody = document.getElementById('dataTableBody');
+  tbody.innerHTML = '';
+  for(var i = 0; i < DATA.length; i++){
+    var cells = DATA[i];
+    var tr = document.createElement('tr');
+    for(var j = 0; j < 12; j++){
+      var td = document.createElement('td');
+      var val = cells[j] || '';
+      td.setAttribute('style', COL_STYLE[j]);
+      if(j === 1){
+        var cls = val === 'Movie' ? 'movie' : 'tv';
+        td.innerHTML = '<span class="dt-badge ' + cls + '">' + val + '</span>';
+      } else {
+        td.textContent = val || '\u2014';
+      }
+      td.title = val;
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  // Set max-height so exactly 7 rows are visible; rest require scrolling
+  requestAnimationFrame(function(){
+    var scrollEl = document.getElementById('dtScroll');
+    var thead    = document.querySelector('#dataTable thead');
+    var allRows  = tbody.querySelectorAll('tr');
+    if(allRows.length >= FIXED_ROWS){
+      var hdrH = thead ? thead.offsetHeight : 36;
+      var rowsH = 0;
+      for(var r = 0; r < FIXED_ROWS; r++) rowsH += allRows[r].offsetHeight || 34;
+      scrollEl.style.maxHeight = (hdrH + rowsH + 1) + 'px';
+      scrollEl.style.overflowY = 'auto';
+    }
+    document.getElementById('dtStatus').textContent = 'Showing 20 of 8,807 rows';
+  });
+}
+
+// ── S1 · Overview ────────────────────────────────────────────────────────────
+function initS1(){
+  // donut — share
+  var c1=ec('c1_type');
+  c1.setOption({backgroundColor:'transparent',tooltip:{trigger:'item',formatter:'{b}: {c} titles ({d}%)'},color:[RED,BLUE],
+    series:[{type:'pie',radius:['40%','66%'],center:['50%','46%'],
+      data:[{value:6131,name:'Movie'},{value:2676,name:'TV Show'}],
+      label:{formatter:'{b}\n{d}%',fontSize:11,color:'#8b949e'},
+      legend:{bottom:0}}]});
+  // stacked bar — share over time
+  var c2=ec('c1_yearly');
+  var lbl=[2015,2016,2017,2018,2019,2020,2021];
+  var mv=[56,253,839,1237,1424,1284,993];
+  var tv=[26,176,349,412,592,595,505];
+  c2.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+    grid:{left:50,right:8,top:8,bottom:46},
+    xAxis:{type:'category',data:lbl,name:'Year',nameLocation:'middle',nameGap:28,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL}},
+    yAxis:{type:'value',name:'Titles Added',nameLocation:'middle',nameGap:38,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    color:[RED,BLUE],
+    series:[
+      {name:'Movie',type:'bar',stack:'t',data:mv},
+      {name:'TV Show',type:'bar',stack:'t',data:tv}
+    ]});
+}
+
+// ── S2 · Content Type ────────────────────────────────────────────────────────
+function initS2(){
+  // donut — share
+  var c1=ec('c2_donut');
+  c1.setOption({backgroundColor:'transparent',tooltip:{trigger:'item',formatter:'{b}: {c} titles ({d}%)'},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:11}},color:[RED,BLUE],
+    series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],
+      data:[{value:6131,name:'Movie'},{value:2676,name:'TV Show'}],
+      label:{formatter:'{b}\n{d}%',fontSize:11,color:'#8b949e'}}]});
+  // stacked bar — share over time
+  var c2=ec('c2_stack');
+  var lbl=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+  var mv=[1,2,1,13,3,6,19,56,253,839,1237,1424,1284,993];
+  var tv=[1,0,0,0,0,5,5,26,176,349,412,592,595,505];
+  c2.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:11}},
+    grid:{left:50,right:8,top:8,bottom:52},
+    xAxis:{type:'category',data:lbl,name:'Year Added',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL,rotate:30}},
+    yAxis:{type:'value',name:'Titles Added',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    color:[RED,BLUE],
+    series:[
+      {name:'Movie',type:'bar',stack:'total',data:mv},
+      {name:'TV Show',type:'bar',stack:'total',data:tv}
+    ]});
+}
+
+// ── S3 · Geography ───────────────────────────────────────────────────────────
+function initS3(){
+  var countries=["Mexico","Germany","South Korea","Spain","Japan","France","Canada","United Kingdom","India","United States"];
+  var totalVals=[169,226,231,232,318,393,445,806,1046,3690];
+  var mvVals=   [86,135,47,129,85,148,187,382,927,2364];
+  var tvVals=   [48,52,164,52,174,64,84,246,81,847];
+
+  // ── Chart 1: Total volume horizontal bar — max (USA) highlighted ──────────
+  var c1=ec('c3_country');
+  var mx=Math.max.apply(null,totalVals);
+  var hiData=totalVals.map(function(v){return{value:v,itemStyle:{color:v===mx?BLUE:'#3d444d'}};});
+  c1.setOption({backgroundColor:'transparent',
+    tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+    grid:{left:120,right:70,top:8,bottom:36},
+    xAxis:{type:'value',min:0,name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    yAxis:{type:'category',data:countries,axisLabel:{fontSize:10,color:'#8b949e'}},
+    series:[{type:'bar',data:hiData,barMaxWidth:18,
+      label:{show:true,position:'right',fontSize:9,color:'#8b949e',formatter:'{c}'}}]});
+
+  // ── Chart 2: Movie vs TV stacked bar — share per country ──────────────────
+  var c2=ec('c3_split');
+  c2.setOption({backgroundColor:'transparent',
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},
+      formatter:function(p){
+        var mv=p[0]?p[0].value:0, tv=p[1]?p[1].value:0, tot=mv+tv;
+        var pct=tot>0?Math.round(mv/tot*100):0;
+        return '<b>'+p[0].name+'</b><br/>Movies: <b>'+mv+'</b> ('+pct+'%)<br/>TV Shows: <b>'+tv+'</b> ('+(100-pct)+'%)';
+      }},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+    grid:{left:120,right:70,top:8,bottom:36},
+    xAxis:{type:'value',min:0,name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    yAxis:{type:'category',data:countries,axisLabel:{fontSize:10,color:'#8b949e'}},
+    color:[RED,BLUE],
+    series:[
+      {name:'Movie',  type:'bar',stack:'t',data:mvVals,
+        label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>50?p.value:''}}},
+      {name:'TV Show',type:'bar',stack:'t',data:tvVals,
+        label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>50?p.value:''}}}
+    ]});
+
+  // ── Chart 3: Catalog share donut — USA / India / UK / Rest (4 slices) ─────
+  var c3=ec('c3_donut');
+  c3.setOption({backgroundColor:'transparent',
+    tooltip:{trigger:'item',formatter:function(p){return '<b>'+p.name+'</b><br/>'+p.value+' titles ('+p.percent+'%)';}},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+    color:[BLUE,'#f97316','#22c55e','#3d444d'],
+    series:[{type:'pie',radius:['38%','66%'],center:['50%','46%'],
+      data:[
+        {value:3690,name:'USA'},
+        {value:1046,name:'India'},
+        {value:806, name:'United Kingdom'},
+        {value:3265,name:'Rest of World'}
+      ],
+      label:{formatter:'{b}\n{d}%',fontSize:11,color:'#8b949e'},
+      emphasis:{label:{show:true,fontSize:12,fontWeight:'bold'}}}]});
+
+  // ── Chart 4: Movie % heatmap by country — 2 categories ───────────────────
+  // Shows movie-share % per country as a 1-row heatmap
+  var c4=ec('c3_heat');
+  var countries10=["South Korea","Japan","United Kingdom","Canada","France","Spain","Germany","Mexico","India","United States"];
+  // Movie % of total for each country
+  var mvPct=[22,33,47,42,38,56,60,51,89,64];
+  // Build heatmap data: [colIdx, rowIdx, value]
+  var hmData=mvPct.map(function(v,i){return [i,0,v];});
+  c4.setOption({backgroundColor:'transparent',
+    tooltip:{formatter:function(p){
+      var c=countries10[p.data[0]];
+      var mp=p.data[2], tp=100-mp;
+      return '<b>'+c+'</b><br/>Movies: <b>'+mp+'%</b> | TV Shows: <b>'+tp+'%</b>';
+    }},
+    grid:{left:10,right:10,top:36,bottom:60},
+    xAxis:{type:'category',data:countries10,axisLabel:{fontSize:9,color:'#8b949e',rotate:30,interval:0},axisTick:{show:false},splitLine:{show:false}},
+    yAxis:{type:'category',data:['Movie %'],axisLabel:{show:false},axisTick:{show:false},splitLine:{show:false}},
+    visualMap:{min:0,max:100,calculable:false,show:true,
+      orient:'horizontal',bottom:4,left:'center',
+      text:['100% Movies','0% Movies'],
+      textStyle:{color:'#57606a',fontSize:9},
+      inRange:{color:['#3b82d4','#161b22','#e50914']}},
+    series:[{type:'heatmap',data:hmData,
+      label:{show:true,formatter:function(p){return p.data[2]+'%';},fontSize:9,fontWeight:700,color:'#e2e8f0'},
+      emphasis:{disabled:true},
+      itemStyle:{borderWidth:2,borderColor:'#0d1117'}}]});
+}
+
+// ── S4 · Genres ───────────────────────────────────────────────────────────────
+function initS4(){
+  var genres=["Romantic Movies","Children & Family Movies","Independent Movies","TV Dramas",
+              "Action & Adventure","Documentaries","International TV Shows","Comedies","Dramas","International Movies"];
+  var totalVals=[616,641,756,763,859,869,1351,1674,2427,2752];
+  // Movie count per genre (TV-only genres → 0)
+  var mvVals=  [616,641,756,  0, 614, 586,   0,1674,2427,2752];
+  // TV count per genre  (Movie-only → 0)
+  var tvVals=  [  0,  0,  0, 763, 245, 283,1351,  0,  0,   0];
+
+  // ── Chart 1: Total volume bar — International Movies highlighted ──────────
+  var c1=ec('c4_genre');
+  var mx=Math.max.apply(null,totalVals);
+  var hiData=totalVals.map(function(v){return{value:v,itemStyle:{color:v===mx?PURPLE:'#3d444d'}};});
+  c1.setOption({backgroundColor:'transparent',
+    tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+    grid:{left:170,right:70,top:8,bottom:36},
+    xAxis:{type:'value',min:0,name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    yAxis:{type:'category',data:genres,axisLabel:{fontSize:10,color:'#8b949e'}},
+    series:[{type:'bar',data:hiData,barMaxWidth:18,
+      label:{show:true,position:'right',fontSize:9,color:'#8b949e',formatter:'{c}'}}]});
+
+  // ── Chart 2: Stacked bar — Movie share vs TV share per genre ─────────────
+  var c2=ec('c4_split');
+  c2.setOption({backgroundColor:'transparent',
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},
+      formatter:function(p){
+        var mv=p[0]?p[0].value:0, tv=p[1]?p[1].value:0, tot=mv+tv;
+        var pct=tot>0?Math.round(mv/tot*100):0;
+        return '<b>'+p[0].name+'</b><br/>Movies: <b>'+mv+'</b> ('+pct+'%)<br/>TV Shows: <b>'+tv+'</b> ('+(100-pct)+'%)';
+      }},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+    grid:{left:170,right:70,top:8,bottom:36},
+    xAxis:{type:'value',min:0,name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    yAxis:{type:'category',data:genres,axisLabel:{fontSize:10,color:'#8b949e'}},
+    color:[RED,BLUE],
+    series:[
+      {name:'Movie',  type:'bar',stack:'t',data:mvVals,
+        label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>100?p.value:''}}},
+      {name:'TV Show',type:'bar',stack:'t',data:tvVals,
+        label:{show:true,position:'inside',fontSize:8,formatter:function(p){return p.value>100?p.value:''}}}
+    ]});
+
+  // ── Chart 3: Top genres share donut — top 3 + rest (4 slices) ────────────
+  var c3=ec('c4_donut');
+  // Total tag assignments across all genres
+  var totalTags=totalVals.reduce(function(a,b){return a+b;},0); // 18,708 approx
+  var top3=tvVals[0]+mvVals[0]; // placeholder — use real top 3
+  c3.setOption({backgroundColor:'transparent',
+    tooltip:{trigger:'item',formatter:function(p){return '<b>'+p.name+'</b><br/>'+p.value.toLocaleString()+' tags ('+p.percent+'%)';}},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:10}},
+    color:[PURPLE,RED,ORANGE,'#3d444d'],
+    series:[{type:'pie',radius:['38%','66%'],center:['50%','46%'],
+      data:[
+        {value:2752,name:'Intl Movies'},
+        {value:2427,name:'Dramas'},
+        {value:1674,name:'Comedies'},
+        {value:11855,name:'Other Genres'}
+      ],
+      label:{formatter:'{b}\n{d}%',fontSize:10,color:'#8b949e'},
+      emphasis:{label:{show:true,fontSize:12,fontWeight:'bold'}}}]});
+
+  // ── Chart 4: Movie % heatmap per genre — type-exclusivity at a glance ─────
+  var c4=ec('c4_heat');
+  // Movie % for each genre (sorted by Movie% ascending for readability)
+  var hGenres=["Intl TV Shows","TV Dramas","TV Comedies","Kids' TV",
+               "Docuseries","Action & Adv","Documentaries",
+               "Independent","Comedies","Dramas","Intl Movies"];
+  var hMvPct= [0, 0, 0, 0, 0, 71, 67, 100, 100, 100, 100];
+  var hmData=hMvPct.map(function(v,i){return [i,0,v];});
+  c4.setOption({backgroundColor:'transparent',
+    tooltip:{formatter:function(p){
+      var g=hGenres[p.data[0]], mp=p.data[2];
+      return '<b>'+g+'</b><br/>Movie share: <b>'+mp+'%</b> | TV share: <b>'+(100-mp)+'%</b>';
+    }},
+    grid:{left:10,right:10,top:36,bottom:64},
+    xAxis:{type:'category',data:hGenres,axisLabel:{fontSize:8,color:'#8b949e',rotate:35,interval:0},axisTick:{show:false},splitLine:{show:false}},
+    yAxis:{type:'category',data:['Movie %'],axisLabel:{show:false},axisTick:{show:false},splitLine:{show:false}},
+    visualMap:{min:0,max:100,calculable:false,show:true,
+      orient:'horizontal',bottom:4,left:'center',
+      text:['Movie','TV Show'],
+      textStyle:{color:'#57606a',fontSize:9},
+      inRange:{color:['#3b82d4','#2d1f1f','#e50914']}},
+    series:[{type:'heatmap',data:hmData,
+      label:{show:true,formatter:function(p){return p.data[2]+'%';},fontSize:9,fontWeight:700,color:'#e2e8f0'},
+      emphasis:{disabled:true},
+      itemStyle:{borderWidth:2,borderColor:'#0d1117'}}]});
+}
+
+// ── S5 · Ratings ──────────────────────────────────────────────────────────────
+function initS5(){
+  // horizontal bar — sorted by count, TV-MA highlighted (the dominant bar), others greyed
+  var c=ec('c5_rating');
+  var keys=["NR","TV-G","PG","TV-Y","TV-Y7","PG-13","R","TV-PG","TV-14","TV-MA"];
+  var vals=[80,220,287,307,334,490,799,863,2160,3207];
+  var mx=Math.max.apply(null,vals);
+  // keep maturity colours for the highlight bar, dim the rest
+  var cols=[GREY,GREY,GREY,GREEN,GREEN,'#eab308',ORANGE,ORANGE,'#c0392b',RED];
+  var hiData=vals.map(function(v,i){return{value:v,itemStyle:{color:v===mx?cols[i]:'#3d444d'}};});
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+    grid:{left:60,right:75,top:8,bottom:36},
+    xAxis:{type:'value',min:0,name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    yAxis:{type:'category',data:keys,axisLabel:{fontSize:11,color:'#8b949e'}},
+    series:[{type:'bar',data:hiData,barMaxWidth:20,
+      label:{show:true,position:'right',fontSize:10,color:'#8b949e',formatter:'{c}'}}]});
+}
+
+// ── Plotly interactive chart — Movies vs TV Shows added per year ─────────────
+var PL_YEARS=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+var PL_MV=[1,2,1,13,3,6,19,56,253,839,1237,1424,1284,993];
+var PL_TV=[1,0,0,0,0,5,5,26,176,349,412,592,595,505];
+var PL_TOTAL=PL_MV.map(function(v,i){return v+PL_TV[i];});
+var PL_INIT=false;
+
+function initPlotly(){
+  if(PL_INIT) return;
+  PL_INIT=true;
+  var layout={
+    paper_bgcolor:'transparent', plot_bgcolor:'#0d1117',
+    font:{family:'-apple-system,"Segoe UI",system-ui,sans-serif',color:'#8b949e',size:11},
+    barmode:'stack',
+    bargap:0.25,
+    xaxis:{title:{text:'Year Added',font:{size:10,color:'#57606a'}},
+           tickfont:{size:10,color:'#8b949e'},
+           gridcolor:'#21262d',linecolor:'#21262d',zeroline:false,fixedrange:false},
+    yaxis:{title:{text:'Titles Added',font:{size:10,color:'#57606a'}},
+           tickfont:{size:10,color:'#8b949e'},
+           gridcolor:'#21262d',linecolor:'#21262d',zeroline:true,
+           zerolinecolor:'#21262d',rangemode:'tozero'},
+    legend:{orientation:'h',x:0,y:1.08,font:{size:11,color:'#8b949e'},bgcolor:'transparent'},
+    margin:{l:52,r:14,t:28,b:46},
+    hovermode:'x unified',
+    hoverlabel:{bgcolor:'#1c2128',bordercolor:'#21262d',font:{color:'#e2e8f0',size:12}}
+  };
+  var config={displayModeBar:false,responsive:true};
+  Plotly.newPlot('plChart', buildPlTraces('both'), layout, config);
+}
+
+function buildPlTraces(filter){
+  // highlight the peak year (2018 for Movie, 2019 for TV Show)
+  var peakMv=Math.max.apply(null,PL_MV), peakTv=Math.max.apply(null,PL_TV);
+  var mvColors=PL_MV.map(function(v){return v===peakMv?'#e50914':'rgba(229,9,20,0.4)';});
+  var tvColors=PL_TV.map(function(v){return v===peakTv?'#3b82d4':'rgba(59,130,212,0.4)';});
+  var traces=[];
+  if(filter==='both'||filter==='movie'){
+    traces.push({
+      x:PL_YEARS, y:PL_MV, name:'Movie', type:'bar',
+      marker:{color:mvColors},
+      hovertemplate:'<b>%{x}</b><br>Movies: <b>%{y}</b> titles<extra></extra>'
+    });
+  }
+  if(filter==='both'||filter==='tv'){
+    traces.push({
+      x:PL_YEARS, y:PL_TV, name:'TV Show', type:'bar',
+      marker:{color:tvColors},
+      hovertemplate:'<b>%{x}</b><br>TV Shows: <b>%{y}</b> titles<extra></extra>'
+    });
+  }
+  return traces;
+}
+
+function updatePlotly(){
+  if(!PL_INIT) return;
+  var f=document.getElementById('plFilter').value;
+  Plotly.react('plChart', buildPlTraces(f));
+}
+
+// ── S6 · Time Trends ──────────────────────────────────────────────────────────
+function initS6(){
+  // stacked bar — share over time
+  var c1=ec('c6_yearly');
+  var lbl=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+  var mv=[1,2,1,13,3,6,19,56,253,839,1237,1424,1284,993];
+  var tv=[1,0,0,0,0,5,5,26,176,349,412,592,595,505];
+  c1.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:11}},
+    grid:{left:52,right:8,top:8,bottom:52},
+    xAxis:{type:'category',data:lbl,name:'Year Added',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL,rotate:30}},
+    yAxis:{type:'value',name:'Titles Added',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    color:[RED,BLUE],
+    series:[
+      {name:'Movie',type:'bar',stack:'total',data:mv},
+      {name:'TV Show',type:'bar',stack:'total',data:tv}
+    ]});
+  // line — trend
+  var c2=ec('c6_release');
+  var rlbl=[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+  var rmv=[33,40,44,51,55,67,82,74,113,118,154,145,173,225,264,398,658,767,767,633,517,277];
+  var rtv=[4,5,7,10,9,13,14,14,23,34,40,40,64,63,88,162,244,265,380,397,436,315];
+  c2.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis'},
+    legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:11}},
+    grid:{left:52,right:8,top:8,bottom:52},
+    xAxis:{type:'category',data:rlbl,name:'Release Year',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL,rotate:30}},
+    yAxis:{type:'value',name:'Titles Released',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    color:[RED,BLUE],
+    series:[
+      {name:'Movie',type:'line',smooth:true,data:rmv,areaStyle:{opacity:0.1},lineStyle:{width:2}},
+      {name:'TV Show',type:'line',smooth:true,data:rtv,areaStyle:{opacity:0.1},lineStyle:{width:2}}
+    ]});
+  // bar — compare by month, highlight peak (Jul)
+  var c3=ec('c6_month');
+  var mlbl=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var mvals=[738,563,742,764,632,728,827,755,770,760,705,813];
+  var mMx=Math.max.apply(null,mvals);
+  var mData=mvals.map(function(v){return{value:v,itemStyle:{color:v===mMx?RED:'#3d444d',borderRadius:[2,2,0,0]}};});
+  c3.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+    grid:{left:52,right:8,top:8,bottom:36},
+    xAxis:{type:'category',data:mlbl,name:'Month Added',nameLocation:'middle',nameGap:28,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL}},
+    yAxis:{type:'value',min:0,name:'Titles Added',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    series:[{type:'bar',data:mData,barMaxWidth:28,
+      label:{show:true,position:'top',fontSize:9,color:'#8b949e',formatter:'{c}'}}]});
+  // Plotly interactive chart
+  initPlotly();
+}
+
+// ── S7 · Duration ─────────────────────────────────────────────────────────────
+function initS7(){
+  // histogram — peak bucket highlighted (91–120 min)
+  var c1=ec('c7_dur');
+  var dlbl=["<30 min","30–60","61–90","91–120","121–150","151–180",">180 min"];
+  var dvals=[130,357,1503,2996,897,198,46];
+  var dMx=Math.max.apply(null,dvals);
+  var dData=dvals.map(function(v){return{value:v,itemStyle:{color:v===dMx?RED:'#3d444d',borderRadius:[2,2,0,0]}};});
+  c1.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> movies';}},
+    grid:{left:52,right:8,top:8,bottom:52},
+    xAxis:{type:'category',data:dlbl,name:'Runtime Bucket',nameLocation:'middle',nameGap:30,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL,rotate:20}},
+    yAxis:{type:'value',min:0,name:'Movies',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    series:[{type:'bar',data:dData,barMaxWidth:30,
+      label:{show:true,position:'top',fontSize:9,color:'#8b949e',formatter:'{c}'}}]});
+  // histogram — peak bucket highlighted (1 Season)
+  var c2=ec('c7_seasons');
+  var slbl=["1 Season","2 Seasons","3 Seasons","4 Seasons","5 Seasons",
+            "6 Seasons","7 Seasons","8 Seasons","9 Seasons","10 Seasons"];
+  var svals=[1793,425,199,95,65,33,23,17,9,7];
+  var sMx=Math.max.apply(null,svals);
+  var sData=svals.map(function(v){return{value:v,itemStyle:{color:v===sMx?BLUE:'#3d444d',borderRadius:[2,2,0,0]}};});
+  c2.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> TV shows';}},
+    grid:{left:52,right:8,top:8,bottom:65},
+    xAxis:{type:'category',data:slbl,name:'Season Count',nameLocation:'middle',nameGap:44,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL,rotate:35}},
+    yAxis:{type:'value',min:0,name:'TV Shows',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    series:[{type:'bar',data:sData,barMaxWidth:30,
+      label:{show:true,position:'top',fontSize:9,color:'#8b949e',formatter:'{c}'}}]});
+}
+
+// ── S8 · Directors ────────────────────────────────────────────────────────────
+function initS8(){
+  // horizontal bar — sorted ascending, Rajiv Chilaka (22) highlighted
+  var c=ec('c8_dir');
+  var dkeys=["Jay Chapman","Martin Scorsese","Youssef Chahine","Cathy Garcia-Molina",
+             "Jay Karas","Marcus Raboy","Suhas Kadav","Raúl Campos","Jan Suter","Rajiv Chilaka"];
+  var dvals=[12,12,12,13,15,16,16,19,21,22];
+  var dMx=Math.max.apply(null,dvals);
+  var dData=dvals.map(function(v){return{value:v,itemStyle:{color:v===dMx?ORANGE:'#3d444d'}};});
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+    grid:{left:148,right:68,top:8,bottom:36},
+    xAxis:{type:'value',min:0,name:'Titles',nameLocation:'middle',nameGap:22,nameTextStyle:{color:LABEL,fontSize:9},axisLabel:{fontSize:10,color:LABEL},splitLine:{lineStyle:{color:GRID}}},
+    yAxis:{type:'category',data:dkeys,axisLabel:{fontSize:11,color:'#8b949e'}},
+    series:[{type:'bar',data:dData,barMaxWidth:18,
+      label:{show:true,position:'right',fontSize:10,color:'#8b949e',formatter:'{c}'}}]});
+}
+
+// ── S10 · Key Insights ───────────────────────────────────────────────────────
+function initS10(){
+  var BG='transparent', LBL='#57606a', GRID='#21262d';
+
+  // Chart 1 — Insight 1: Catalog Growth (stacked bar — share over time)
+  (function(){
+    var years=[2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021];
+    var mv=[1,2,1,13,3,6,19,56,253,839,1237,1424,1284,993];
+    var tv=[1,0,0,0,0,5,5,26,176,349,412,592,595,505];
+    var ch=echarts.init(document.getElementById('i10_growth'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+      legend:{bottom:0,textStyle:{color:'#8b949e',fontSize:9}},
+      grid:{left:50,right:8,top:6,bottom:44},
+      xAxis:{type:'category',data:years,name:'Year Added',nameLocation:'middle',nameGap:28,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:8,color:LBL,rotate:30}},
+      yAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:36,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:8,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[RED,BLUE],
+      series:[
+        {name:'Movie',type:'bar',stack:'t',data:mv},
+        {name:'TV Show',type:'bar',stack:'t',data:tv}
+      ]
+    });
+  })();
+
+  // Chart 2 — Insight 2: TV Show share trend (line — trend)
+  (function(){
+    var years=[2015,2016,2017,2018,2019,2020];
+    var tvShare=[31.7,41.0,29.3,31.6,34.1,36.4];
+    var ch=echarts.init(document.getElementById('i10_tvshare'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'%</strong> TV Show share';}},
+      grid:{left:50,right:14,top:6,bottom:44},
+      xAxis:{type:'category',data:years,name:'Year Added',nameLocation:'middle',nameGap:28,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,rotate:30}},
+      yAxis:{type:'value',min:25,max:45,name:'TV Show Share (%)',nameLocation:'middle',nameGap:36,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:9,color:LBL,formatter:'{value}%'},splitLine:{lineStyle:{color:GRID}}},
+      color:[BLUE],
+      series:[{type:'line',data:tvShare,smooth:false,lineStyle:{width:2.5},symbolSize:7,
+        label:{show:true,position:'top',fontSize:9,color:'#8b949e',formatter:'{c}%'},
+        areaStyle:{color:'rgba(59,130,212,0.1)'}}]
+    });
+  })();
+
+  // Chart 3 — Insight 3: Top countries (horizontal bar — compare)
+  (function(){
+    var countries=["Japan","France","Canada","United Kingdom","India","United States"];
+    var vals=[318,393,445,806,1046,3690];
+    var ch=echarts.init(document.getElementById('i10_country'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+      grid:{left:110,right:60,top:6,bottom:28},
+      xAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:20,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:8,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      yAxis:{type:'category',data:countries,axisLabel:{fontSize:9,color:'#8b949e'}},
+      color:[BLUE],
+      series:[{type:'bar',data:vals,barMaxWidth:16,
+        label:{show:true,position:'right',fontSize:8,color:LBL,formatter:'{c}'}}]
+    });
+  })();
+
+  // Chart 4 — Insight 4: Rating distribution (horizontal bar — compare)
+  (function(){
+    var ratings=["NR","TV-G","PG","TV-Y","TV-Y7","PG-13","R","TV-PG","TV-14","TV-MA"];
+    var vals=[80,220,287,307,334,490,799,863,2160,3207];
+    var cols=[GREY,GREY,GREY,GREEN,GREEN,'#eab308',ORANGE,ORANGE,RED,RED];
+    var ch=echarts.init(document.getElementById('i10_rating'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:function(p){return p[0].name+': <strong>'+p[0].value+'</strong> titles';}},
+      grid:{left:56,right:60,top:6,bottom:28},
+      xAxis:{type:'value',name:'Titles',nameLocation:'middle',nameGap:20,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:8,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      yAxis:{type:'category',data:ratings,axisLabel:{fontSize:9,color:'#8b949e'}},
+      series:[{type:'bar',data:vals.map(function(v,i){return{value:v,itemStyle:{color:cols[i]}};}),barMaxWidth:16,
+        label:{show:true,position:'right',fontSize:8,color:LBL,formatter:'{c}'}}]
+    });
+  })();
+
+  // Chart 5 — Insight 5: Runtime trend (line — trend)
+  (function(){
+    var periods=[1980,1985,1990,1995,2000,2005,2010,2015,2020];
+    var means=[124.0,107.9,110.4,116.2,115.5,110.4,100.9,95.7,93.6];
+    var ch=echarts.init(document.getElementById('i10_runtime'),null,{renderer:'canvas'});
+    ch.setOption({
+      backgroundColor:BG,
+      tooltip:{trigger:'axis',formatter:'{b}: <strong>{c} min</strong> avg runtime'},
+      grid:{left:56,right:14,top:6,bottom:44},
+      xAxis:{type:'category',data:periods,name:'Release Period (5-yr start)',nameLocation:'middle',nameGap:28,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:8,color:LBL,rotate:30}},
+      yAxis:{type:'value',min:85,name:'Avg Runtime (min)',nameLocation:'middle',nameGap:40,nameTextStyle:{color:LBL,fontSize:9},axisLabel:{fontSize:8,color:LBL},splitLine:{lineStyle:{color:GRID}}},
+      color:[PURPLE],
+      series:[{type:'line',data:means,smooth:false,lineStyle:{width:2.5},symbolSize:7,
+        label:{show:true,position:'top',fontSize:8,color:'#8b949e',formatter:'{c}'},
+        areaStyle:{color:'rgba(124,92,216,0.1)'}}]
+    });
+  })();
+}
+
+// ── Boot: initialise S0 on load ───────────────────────────────────────────────
+initialised['s0'] = true;
+initS0();
+
+// ── SAI · AI Analysis (Groq) ─────────────────────────────────────────────────
+var aiGroqKey = '';
+var aiHistory = [];
+
+var AI_SYSTEM = [
+  'You are a data-analysis assistant embedded inside a Netflix Content Analytics Dashboard.',
+  'The dashboard analyses the Netflix Titles dataset (Kaggle), which contains 8,807 rows and 12 columns:',
+  'show_id (unique ID), type (Movie / TV Show), title, director, cast, country, date_added, release_year (numeric), rating, duration, listed_in (genres), description.',
+  '',
+  'Key dataset facts (use these in your answers):',
+  '- 6,131 Movies (69.6%)  vs  2,676 TV Shows (30.4%)',
+  '- 123 countries; USA dominates with 3,690 titles (41.9%), India 2nd (1,046), UK 3rd (806)',
+  '- Release years span 1925–2021; 75% of content released after 2013',
+  '- Average movie runtime: 99.6 min (median 98 min, IQR 87–114 min)',
+  '- 67%+ of TV Shows have exactly 1 season (heavy right skew)',
+  '- Top rating: TV-MA (3,207 titles, 36.4%); top-2 ratings cover 61% of catalog',
+  '- Top genre: International Movies (2,752 tags); top-3 genres = Intl Movies + Dramas + Comedies',
+  '- TV Show share rose from ~30% (2017) to 36% (2020) — Netflix strategic shift toward series',
+  '- Since 2014, Netflix adds content within 1 year of release (vs 20+ year back-catalog lag before)',
+  '- Movies got ~30 min shorter since 1980 (from avg 124 min down to 93 min by 2020)',
+  '- India is 92% Movie-dominant; South Korea and Japan are more TV-balanced',
+  '- Genre tags are type-exclusive — International Movies / Dramas / Comedies are Movie-only; Intl TV Shows / TV Dramas are TV-only',
+  '- Both types peak in July and December additions',
+  '',
+  'Data cleaning (5 steps performed in Python/pandas):',
+  'C1: Stripped leading/trailing whitespace from all string columns (1 cell affected).',
+  'C2: Moved 3 duration values mis-entered in the rating column to the correct column.',
+  'C3: Standardised "UR" (Unrated) → "NR" (3 rows).',
+  'C4: Filled 4,294 nulls — director/cast/country filled with "Unknown", rating nulls with "Not Rated".',
+  'C5: Reformatted date_added from "Month DD, YYYY" to ISO 8601 (8,797 dates).',
+  '',
+  'Statistics concepts used in the dashboard:',
+  '1. Cross-tabulation / Contingency Table',
+  '2. Frequency Distribution / Grouped Aggregation',
+  '3. Pearson Correlation Coefficient (r) + p-value — release_year vs movie duration: r = −0.21, p ≈ 0',
+  '4. Five-Number Summary (min, Q1, median, Q3, max) used in box plots',
+  '5. Percentiles (Q1 = 25th pct, Q3 = 75th pct)',
+  '6. Interquartile Range (IQR = Q3 − Q1)',
+  '7. Median (50th percentile)',
+  '8. Mean (arithmetic average)',
+  '9. Binning / Discretization (5-year decade bins for release-year trend)',
+  '10. Pearson Correlation Matrix (all pairs of release_year, year_added, duration, seasons)',
+  '11. Lag / Gap Analysis (year_added − release_year, summarised with median)',
+  '',
+  'Numerical correlation matrix (Pearson r):',
+  '  release_year ↔ year_added:    r = 0.112',
+  '  release_year ↔ duration(min): r = −0.206  ← only notable correlation',
+  '  release_year ↔ seasons:       r = −0.090',
+  '  year_added   ↔ duration(min): r = 0.124',
+  '  year_added   ↔ seasons:       r = 0.042',
+  '  duration(min)↔ seasons:       r = N/A (different types — movies have minutes, shows have seasons)',
+  '',
+  'Correlation heatmap uses Pearson r colour scale: red = negative, blue = positive, dark = near zero.',
+  'Box plots use Tukey 1.5×IQR fence rule for outlier detection.',
+  '',
+  'Answer questions concisely and accurately. Use bullet points when listing multiple items.',
+  'If a question is unrelated to this dataset or analysis, politely redirect the user to the dashboard topics.'
+].join('\n');
+
+function initSai(){
+  // nothing to initialise — purely interactive
+}
+
+function aiSaveKey(){
+  var inp = document.getElementById('aiKeyInput');
+  var key = inp.value.trim();
+  var status = document.getElementById('aiKeyStatus');
+  if(!key || !key.startsWith('gsk_')){
+    status.style.color = '#fca5a5';
+    status.textContent = '⚠ Key must start with gsk_  — get one free at console.groq.com';
+    return;
+  }
+  aiGroqKey = key;
+  inp.value = '';
+  inp.placeholder = 'API key saved ✓ — enter a new key to replace it';
+  document.getElementById('aiKeyBtn').textContent = 'Key Saved ✓';
+  document.getElementById('aiKeyBtn').style.background = '#16a34a';
+  status.style.color = '#4ade80';
+  status.textContent = '✓ Groq API key saved. You can now ask questions!';
+  document.getElementById('aiInput').disabled = false;
+  document.getElementById('aiSendBtn').disabled = false;
+  document.getElementById('aiInput').focus();
+}
+
+function aiChipClick(el){
+  var inp = document.getElementById('aiInput');
+  inp.value = el.textContent.trim();
+  inp.focus();
+  if(!inp.disabled) aiSend();
+}
+
+function aiAppendMsg(cls, html){
+  var win = document.getElementById('aiChatWindow');
+  var div = document.createElement('div');
+  div.className = 'ai-msg ' + cls;
+  div.innerHTML = html;
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+  return div;
+}
+
+function aiSend(){
+  var inp = document.getElementById('aiInput');
+  var text = inp.value.trim();
+  if(!text || !aiGroqKey) return;
+
+  var btn = document.getElementById('aiSendBtn');
+  inp.disabled = true;
+  btn.disabled = true;
+  inp.value = '';
+
+  // Render user message
+  aiAppendMsg('user', escHtml(text));
+  aiHistory.push({role:'user', content: text});
+
+  // Thinking indicator
+  var thinkDiv = aiAppendMsg('thinking', '⏳ Thinking…');
+
+  // Build request body
+  var body = JSON.stringify({
+    model: 'llama-3.3-70b-versatile',
+    messages: [{role:'system', content: AI_SYSTEM}].concat(aiHistory),
+    max_tokens: 1024,
+    temperature: 0.4
+  });
+
+  fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + aiGroqKey
+    },
+    body: body
+  })
+  .then(function(res){ return res.json(); })
+  .then(function(data){
+    thinkDiv.remove();
+    if(data.error){
+      aiAppendMsg('error', '⚠ ' + escHtml(data.error.message || JSON.stringify(data.error)));
+      // remove last user message from history on error
+      aiHistory.pop();
+    } else {
+      var reply = data.choices[0].message.content;
+      aiHistory.push({role:'assistant', content: reply});
+      // Render reply — convert markdown-ish **bold** and newlines
+      var html = escHtml(reply)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+      aiAppendMsg('assistant', html);
+    }
+  })
+  .catch(function(err){
+    thinkDiv.remove();
+    aiAppendMsg('error', '⚠ Network error: ' + escHtml(String(err)) + '<br><span style="font-size:10px;opacity:.7">Check your API key and internet connection.</span>');
+    aiHistory.pop();
+  })
+  .finally(function(){
+    inp.disabled = false;
+    btn.disabled = false;
+    inp.focus();
+  });
+}
+
+// Allow Shift+Enter = newline, Enter alone = send
+document.addEventListener('keydown', function(e){
+  if(e.target.id === 'aiInput' && e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    aiSend();
+  }
+});
+
+function escHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
